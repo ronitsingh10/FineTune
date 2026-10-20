@@ -23,6 +23,7 @@ final class AudioEngine {
     #endif
 
     private var taps: [pid_t: any ProcessTapControlling] = [:]
+    private var pendingInactiveControlWrites: [pid_t: String] = [:]
 
     struct ControlRoutingState: Equatable {
         var generation: UInt64
@@ -53,6 +54,7 @@ final class AudioEngine {
     }
 
     private func removeControlRouting(_ pid: pid_t) {
+        pendingInactiveControlWrites.removeValue(forKey: pid)
         controlRouting.removeValue(forKey: pid)
         controlRoutingCompletion &+= 1
     }
@@ -567,16 +569,34 @@ final class AudioEngine {
     private func synchronizeRetainedControlState(identifier: String) {
         controlAppCatalogue.refresh()
         for (pid, tap) in taps where tap.app.persistenceIdentifier == identifier {
+            pendingInactiveControlWrites[pid] = identifier
             // A retained PID is not proof of current identity (it may have been reused).
-            guard !apps.contains(where: { $0.id == pid }),
-                  controlAppCatalogue.matchesCurrentProcess(pid: pid, appID: identifier) else { continue }
-            _ = volumeState.loadSavedVolume(for: pid, identifier: identifier)
-            _ = volumeState.loadSavedMute(for: pid, identifier: identifier)
-            _ = volumeState.loadSavedBoost(for: pid, identifier: identifier)
-            applyTapOutputState(to: tap, for: pid)
-            if settingsManager.appSettings.loudnessCompensationEnabled {
-                tap.updateLoudnessCompensation(volume: effectiveLoudnessVolume(for: tap), enabled: true)
+            if let active = apps.first(where: { $0.id == pid }) {
+                guard retainedTap(tap, matchesActiveProcess: active) else { continue }
+            } else {
+                guard controlAppCatalogue.matchesCurrentProcess(pid: pid, appID: identifier) else { continue }
             }
+            synchronizeRetainedOutputState(tap)
+            pendingInactiveControlWrites.removeValue(forKey: pid)
+        }
+    }
+
+    private func retainedTap(_ tap: any ProcessTapControlling, matchesActiveProcess app: AudioApp) -> Bool {
+        // Require positive CoreAudio process-object continuity, not PID/name or nil bundle equality alone.
+        app.id == tap.app.id && app.persistenceIdentifier == tap.app.persistenceIdentifier
+            && app.bundleID == tap.app.bundleID
+            && !Set(app.processObjectIDs).isDisjoint(with: tap.app.processObjectIDs)
+    }
+
+    private func synchronizeRetainedOutputState(_ tap: any ProcessTapControlling) {
+        let pid = tap.app.id
+        let identifier = tap.app.persistenceIdentifier
+        _ = volumeState.loadSavedVolume(for: pid, identifier: identifier)
+        _ = volumeState.loadSavedMute(for: pid, identifier: identifier)
+        _ = volumeState.loadSavedBoost(for: pid, identifier: identifier)
+        applyTapOutputState(to: tap, for: pid)
+        if settingsManager.appSettings.loudnessCompensationEnabled {
+            tap.updateLoudnessCompensation(volume: effectiveLoudnessVolume(for: tap), enabled: true)
         }
     }
 
@@ -1179,6 +1199,12 @@ final class AudioEngine {
         }
 
         for app in apps {
+            if let identifier = pendingInactiveControlWrites.removeValue(forKey: app.id),
+               identifier == app.persistenceIdentifier,
+               !settingsManager.isIgnored(identifier),
+               let tap = taps[app.id], retainedTap(tap, matchesActiveProcess: app) {
+                synchronizeRetainedOutputState(tap)
+            }
             guard !appliedPIDs.contains(app.id) else { continue }
             guard !settingsManager.isIgnored(app.persistenceIdentifier) else { continue }
 

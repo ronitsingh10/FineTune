@@ -392,6 +392,102 @@ nonisolated final class ControlEngineTests: XCTestCase {
     }
 
     @MainActor
+    func testBundlelessInactiveWritesReconcileVerifiedRetainedTapOnResume() async throws {
+        let f = fixture()
+        let app = AudioApp(id: 101, processObjectIDs: [701], name: "Bundleless Player", icon: NSImage(), bundleID: nil)
+        let id = app.persistenceIdentifier
+        f.processes.activeApps = [app]
+        f.settings.setVolume(for: id, to: 0.8)
+        f.engine.applyPersistedSettings()
+        let tap = try XCTUnwrap(f.taps[101])
+        let provisionCalls = f.ensureTapCalls
+        f.processes.activeApps = []
+        f.processes.onAppsChanged?([])
+        try await Task.sleep(for: .milliseconds(400))
+        try f.engine.performControlCommand(.volume(id, nil, 0.25))
+        try f.engine.performControlCommand(.mute(id, nil, true))
+        XCTAssertEqual(try managed(f, id: id)["volume"], .number(0.25))
+        XCTAssertEqual(try managed(f, id: id)["muted"], .bool(true))
+        // No workspace identity proof: do not trust nil bundle IDs while inactive.
+        XCTAssertEqual(tap.volume, 0.8)
+        XCTAssertFalse(tap.isMuted)
+        f.processes.activeApps = [app]
+        f.processes.onAppsChanged?([app])
+        XCTAssertEqual(f.engine.volumeState.getVolume(for: 101), 0.25)
+        XCTAssertTrue(f.engine.volumeState.getMute(for: 101))
+        XCTAssertEqual(tap.volume, 0.25)
+        XCTAssertTrue(tap.isMuted)
+        XCTAssertTrue(f.taps[101] === tap)
+        XCTAssertEqual(f.tapCreations, 1)
+        XCTAssertEqual(f.ensureTapCalls, provisionCalls)
+        XCTAssertEqual(tap.routingCalls, 0)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(tap.volume, 0.25)
+        XCTAssertTrue(tap.isMuted)
+        f.engine.stop()
+    }
+
+    @MainActor
+    func testPendingInactiveWritesRejectUnverifiedActivePIDReuse() throws {
+        let replacements = [
+            AudioApp(id: 101, processObjectIDs: [702], name: "Bundleless Player", icon: NSImage(), bundleID: nil),
+            AudioApp(id: 101, processObjectIDs: [], name: "Bundleless Player", icon: NSImage(), bundleID: nil),
+            AudioApp(id: 101, processObjectIDs: [701], name: "Different Player", icon: NSImage(), bundleID: nil),
+            AudioApp(id: 101, processObjectIDs: [701], name: "Bundleless Player", icon: NSImage(), bundleID: "different.app")
+        ]
+        for replacement in replacements {
+            let f = fixture()
+            let app = AudioApp(id: 101, processObjectIDs: [701], name: "Bundleless Player", icon: NSImage(), bundleID: nil)
+            f.processes.activeApps = [app]
+            f.settings.setVolume(for: app.persistenceIdentifier, to: 0.8)
+            f.engine.applyPersistedSettings()
+            let tap = try XCTUnwrap(f.taps[101])
+            let provisionCalls = f.ensureTapCalls
+            f.processes.activeApps = []
+            try f.engine.performControlCommand(.volume(app.persistenceIdentifier, nil, 0.25))
+            try f.engine.performControlCommand(.mute(app.persistenceIdentifier, nil, true))
+            f.processes.activeApps = [replacement]
+            f.engine.applyPersistedSettings()
+            XCTAssertEqual(f.settings.getVolume(for: app.persistenceIdentifier), 0.25)
+            XCTAssertEqual(f.engine.volumeState.getVolume(for: 101), 0.8)
+            XCTAssertFalse(f.engine.volumeState.getMute(for: 101))
+            XCTAssertEqual(tap.volume, 0.8)
+            XCTAssertFalse(tap.isMuted)
+            XCTAssertTrue(f.taps[101] === tap)
+            XCTAssertEqual(f.tapCreations, 1)
+            XCTAssertEqual(f.ensureTapCalls, provisionCalls)
+            XCTAssertEqual(tap.routingCalls, 0)
+            f.engine.stop()
+        }
+    }
+
+    @MainActor
+    func testInactiveSetterReconcilesFreshActiveAppearanceBeforeProcessCallback() throws {
+        let f = fixture()
+        let app = AudioApp(id: 101, processObjectIDs: [701], name: "Bundleless Player", icon: NSImage(), bundleID: nil)
+        f.processes.activeApps = [app]
+        f.settings.setVolume(for: app.persistenceIdentifier, to: 0.8)
+        f.engine.applyPersistedSettings()
+        let tap = try XCTUnwrap(f.taps[101])
+        let provisionCalls = f.ensureTapCalls
+        f.processes.activeApps = []
+        try f.engine.performControlCommand(.volume(app.persistenceIdentifier, nil, 0.25))
+        f.processes.activeApps = [app]
+        // Inactive setter already chosen, but the process snapshot has just advanced.
+        f.engine.setMuteForInactive(identifier: app.persistenceIdentifier, to: true)
+        XCTAssertEqual(tap.volume, 0.25)
+        XCTAssertTrue(tap.isMuted)
+        f.engine.applyPersistedSettings()
+        XCTAssertEqual(f.engine.volumeState.getVolume(for: 101), 0.25)
+        XCTAssertTrue(f.engine.volumeState.getMute(for: 101))
+        XCTAssertTrue(f.taps[101] === tap)
+        XCTAssertEqual(f.tapCreations, 1)
+        XCTAssertEqual(f.ensureTapCalls, provisionCalls)
+        XCTAssertEqual(tap.routingCalls, 0)
+        f.engine.stop()
+    }
+
+    @MainActor
     func testFreshDispatchAndNextActivationLoadSavedInactiveSettings() throws {
         let f = fixture()
         f.processes.activeApps = []
