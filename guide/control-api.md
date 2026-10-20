@@ -45,7 +45,7 @@ unencodable snapshots are never truncated: the affected client disconnects.
 The server speaks first:
 
 ```json
-{"type":"hello","protocol":"finetune-control","version":1,"appVersion":"1.9.0","sessionId":"example","capabilities":["getState","subscribe","setAppVolume","setAppMute","setAppRouting","setDefaultOutput","setPreferredInput"]}
+{"type":"hello","protocol":"finetune-control","version":1,"appVersion":"1.9.0","sessionId":"example","capabilities":["getState","subscribe","setAppVolume","setAppMute","setAppRouting","setDefaultOutput","setPreferredInput","managedApps"]}
 ```
 
 Check protocol/version before sending requests. Use the hello's sessionId on every
@@ -78,7 +78,8 @@ and state. Do not replay commands across reconnects or automatically launch Fine
 
 ## State
 
-All keys are present; nullable values are explicit JSON nulls.
+All legacy keys are present; nullable values are explicit JSON nulls. Servers
+advertising `managedApps` also include that array (see below).
 
 ```json
 {
@@ -128,6 +129,39 @@ All keys are present; nullable values are explicit JSON nulls.
 - Audio capture permission is unknown, authorized or denied. Source is preflight,
   or assumed in builds without ENABLE_TCC_SPI.
 
+### Managed apps (additive v1 capability)
+
+When hello advertises `managedApps`, use `state.managedApps` for the control
+catalogue. Its absence or invalid shape with that capability is a protocol error.
+Older servers omit the capability: fall back to `apps` and active-only controls.
+The legacy `apps` array is unchanged; it never contains inactive or PID-less rows.
+
+Managed rows retain all app fields and add required `running` and `manageable`
+booleans. For example, a remembered app after it quits:
+
+```json
+{"appId":"com.spotify.client","pids":[],"name":"Spotify","active":false,"running":false,"manageable":true,"volume":0.5,"boost":1,"muted":true,"routing":{"requested":{"mode":"followDefault"},"appliedDeviceUIDs":null,"status":"unavailable","error":null}}
+```
+
+The catalogue includes active audio rows, regular running applications with exact
+nonempty bundle IDs (except FineTune), and identifiers already present in per-app
+settings or pinned metadata. Ignored apps are not discovered; any retained active
+ignored row is not manageable. There is no installed-app scan, new history,
+automatic pinning, arbitrary identifier registration, or app launch. Running
+applications can be controlled before their first playback. Runtime rows are
+matched by both appId and PID; duplicate appIds remain separate and are not
+manageable by appId alone. A remembered row is added only without runtime rows.
+Rows sort by appId then PID; pids is singleton for runtime rows, empty for quit apps.
+
+`active` still means audio-process-list presence, not audible sound. `running`
+means currently known running. `manageable` requires capture authorization, a
+non-ignored app and a unique catalogue identity. Read-only state remains available
+when permission is denied or identity is ambiguous. Inactive gain/mute/boost come
+from saved settings; unsaved gain uses **Default new app volume**. Names use runtime
+metadata, pinned metadata, cached resolvable application metadata, then appId.
+Inactive routing shows only saved intent: appliedDeviceUIDs is null, status is
+unavailable and error is null, even if an old tap is temporarily retained.
+
 ## Commands
 
 ```json
@@ -143,8 +177,17 @@ All keys are present; nullable values are explicit JSON nulls.
 
 PID is optional, but must be a positive integer when present. Without PID,
 multiple matching rows return ambiguousApp; no match returns appNotFound.
-A supplied PID that no longer matches appId returns staleApp. No fuzzy name
-matching, inactive-app writes, or launch-on-demand. Values are strictly typed;
+A supplied PID must match an **active audio row** with that exact appId, otherwise
+staleApp is returned; it never falls back to saved settings. With `managedApps`,
+volume/mute without PID resolve the freshly refreshed catalogue. Unique active
+rows use live controls; running-but-silent or remembered quit apps update saved
+settings without starting an app, creating a tap, or rerouting. An already-retained
+tap and its volume state are synchronized only after verifying current process
+identity, so resuming within the retention window uses the new gain/mute. Without
+a valid retained tap, the setting loads on next activation. Unknown IDs return
+appNotFound; duplicate identities return ambiguousApp; ignored active rows reject
+with commandFailed (and are never implicitly unignored). Routing remains
+active-only. No fuzzy name matching or launch-on-demand. Values are strictly typed;
 gain must be finite and within 0…1; IDs must be nonempty; device UIDs must be
 connected and have the requested direction.
 
@@ -153,7 +196,9 @@ does not require it. Routing writes reject multi mode and apps currently in mult
 mode; volume and mute still work for those apps.
 
 **Accepted does not mean applied.** Reconcile against getState or subscription
-state. Synchronous device-selection failure returns commandFailed; asynchronous
+state. Inactive snapshots confirm managed settings, not audible application;
+controllers may show “Not playing” / “Not running” and “Applies on next playback”.
+Synchronous device-selection failure returns commandFailed; asynchronous
 routing failures appear in routing state. A command response is queued before its
 resulting events on that connection. Preferred input follows FineTune's existing
 preference/lock path without changing the lock setting. Priority and hot-plug
