@@ -47,7 +47,7 @@ nonisolated enum ControlCommand: Equatable, Sendable {
     case defaultOutput(String)
     case preferredInput(String)
 
-    static let capabilities = ["getState", "subscribe", "setAppVolume", "setAppMute", "setAppRouting", "setDefaultOutput", "setPreferredInput"]
+    static let capabilities = ["getState", "subscribe", "setAppVolume", "setAppMute", "setAppRouting", "setDefaultOutput", "setPreferredInput", "managedApps"]
 
     static func parse(method: String, params: [String: ControlJSON]) throws -> Self {
         func string(_ key: String, in values: [String: ControlJSON]) throws -> String {

@@ -16,6 +16,7 @@ final class AudioEngine {
     let autoEQProfileManager: AutoEQProfileManager
     let permission: AudioRecordingPermission
     let appListCoordinator: AppListCoordinator
+    let controlAppCatalogue: ControlAppCatalogue
 
     #if !APP_STORE
     let ddcController: DDCController
@@ -58,6 +59,7 @@ final class AudioEngine {
 
     /// Factory for creating tap controllers. Overridable for testing.
     private let tapFactory: @MainActor (AudioApp, [String], String?) throws -> any ProcessTapControlling
+    private let onEnsureTapExists: (@MainActor () -> Void)?
 
     /// Closure to check if a device is alive. Overridable for testing.
     private let isAliveCheck: (AudioDeviceID) -> Bool
@@ -220,12 +222,17 @@ final class AudioEngine {
         deviceVolumeMonitor: (any DeviceVolumeProviding)? = nil,
         tapFactory: (@MainActor (AudioApp, [String], String?) throws -> any ProcessTapControlling)? = nil,
         isAlive: ((AudioDeviceID) -> Bool)? = nil,
-        startMonitorsAutomatically: Bool = true
+        startMonitorsAutomatically: Bool = true,
+        controlAppCatalogue: ControlAppCatalogue? = nil,
+        onEnsureTapExists: (@MainActor () -> Void)? = nil
     ) {
         self.permission = permission
+        self.onEnsureTapExists = onEnsureTapExists
         let manager = settingsManager
         self.settingsManager = manager
         self.appListCoordinator = AppListCoordinator(settingsManager: manager)
+        self.controlAppCatalogue = controlAppCatalogue ?? (startMonitorsAutomatically ? .workspace() : ControlAppCatalogue(provider: { [] }))
+        self.controlAppCatalogue.observeRememberedApps(in: manager)
         self.autoEQProfileManager = autoEQProfileManager
         self.volumeState = VolumeState(settingsManager: manager)
         self.isAliveCheck = isAlive ?? { $0.isDeviceAlive() }
@@ -531,11 +538,12 @@ final class AudioEngine {
     // MARK: - Inactive App Settings (by persistence identifier)
 
     func getVolumeForInactive(identifier: String) -> Float {
-        appListCoordinator.getVolumeForInactive(identifier: identifier)
+        settingsManager.getVolume(for: identifier) ?? settingsManager.appSettings.defaultNewAppVolume
     }
 
     func setVolumeForInactive(identifier: String, to volume: Float) {
         appListCoordinator.setVolumeForInactive(identifier: identifier, to: volume)
+        synchronizeRetainedControlState(identifier: identifier)
     }
 
     func getBoostForInactive(identifier: String) -> BoostLevel {
@@ -552,6 +560,24 @@ final class AudioEngine {
 
     func setMuteForInactive(identifier: String, to muted: Bool) {
         appListCoordinator.setMuteForInactive(identifier: identifier, to: muted)
+        synchronizeRetainedControlState(identifier: identifier)
+    }
+
+    /// An inactive tap may survive for 30 seconds. Update it without provisioning or routing.
+    private func synchronizeRetainedControlState(identifier: String) {
+        controlAppCatalogue.refresh()
+        for (pid, tap) in taps where tap.app.persistenceIdentifier == identifier {
+            // A retained PID is not proof of current identity (it may have been reused).
+            guard !apps.contains(where: { $0.id == pid }),
+                  controlAppCatalogue.matchesCurrentProcess(pid: pid, appID: identifier) else { continue }
+            _ = volumeState.loadSavedVolume(for: pid, identifier: identifier)
+            _ = volumeState.loadSavedMute(for: pid, identifier: identifier)
+            _ = volumeState.loadSavedBoost(for: pid, identifier: identifier)
+            applyTapOutputState(to: tap, for: pid)
+            if settingsManager.appSettings.loudnessCompensationEnabled {
+                tap.updateLoudnessCompensation(volume: effectiveLoudnessVolume(for: tap), enabled: true)
+            }
+        }
     }
 
     func getEQSettingsForInactive(identifier: String) -> EQSettings {
@@ -1270,6 +1296,7 @@ final class AudioEngine {
     }
 
     private func ensureTapExists(for app: AudioApp, deviceUID: String) {
+        onEnsureTapExists?()
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
 

@@ -89,6 +89,15 @@ nonisolated struct AppSettings: Codable, Equatable {
 @MainActor
 final class SettingsManager {
     private var settings: Settings
+
+    /// Existing persistence only; discovering a running app does not register it.
+    var controlRememberedAppIdentifiers: Set<String> {
+        Set(settings.appVolumes.keys).union(settings.appMutes.keys)
+            .union(settings.appBoosts.keys).union(settings.appEQSettings.keys)
+            .union(settings.appDeviceRouting.keys).union(settings.appDeviceSelectionMode.keys)
+            .union(settings.appSelectedDeviceUIDs.keys).union(settings.pinnedApps)
+            .union(settings.pinnedAppInfo.keys)
+    }
     private var saveTask: Task<Void, Never>?
     private let settingsURL: URL
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "SettingsManager")
