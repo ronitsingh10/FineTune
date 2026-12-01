@@ -201,6 +201,30 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
         }
     }
 
+    nonisolated static func processMetadata(
+        appName: String?,
+        appBundleID: String?,
+        audioBundleID: @autoclosure () -> String?,
+        processName: @autoclosure () -> String?
+    ) -> (name: String, bundleID: String?)? {
+        let bundleID = appBundleID.flatMap { $0.isEmpty ? nil : $0 }
+            ?? audioBundleID().flatMap { $0.isEmpty ? nil : $0 }
+        let bundleName = bundleID?.split(separator: ".").last.map(String.init)
+        if let appName, !appName.isEmpty { return (appName, bundleID) }
+        if let bundleName { return (bundleName, bundleID) }
+        if let name = processName(), !name.isEmpty { return (name, bundleID) }
+        return nil
+    }
+
+    private func processName(for pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        let capacity = UInt32(buffer.count)
+        guard proc_name(pid, &buffer, capacity) > 0 else { return nil }
+        return buffer.withUnsafeBufferPointer { bytes in
+            bytes.baseAddress.flatMap { String(validatingCString: $0) }
+        }
+    }
+
     private func refresh() {
         do {
             let processIDs = try AudioObjectID.readProcessList()
@@ -214,7 +238,7 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
             var appsByPID: [pid_t: AudioApp] = [:]
 
             for objectID in processIDs {
-                guard let pid = try? objectID.readProcessPID(), pid != myPID else { continue }
+                guard let pid = try? objectID.readProcessPID(), pid > 0, pid != myPID else { continue }
                 guard objectID.readProcessIsRunning() else { continue }
 
                 // Try to find the parent app (for helper processes like Safari Graphics and Media)
@@ -226,14 +250,15 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 let parentPID = resolvedApp?.processIdentifier ?? pid
                 let isHelper = parentPID != pid
 
-                // Use resolved app's info, fall back to Core Audio bundle ID
-                let name = resolvedApp?.localizedName
-                    ?? objectID.readProcessBundleID()?.components(separatedBy: ".").last
-                    ?? "Unknown"
+                guard let (name, bundleID) = Self.processMetadata(
+                    appName: resolvedApp?.localizedName,
+                    appBundleID: resolvedApp?.bundleIdentifier,
+                    audioBundleID: objectID.readProcessBundleID(),
+                    processName: processName(for: pid)
+                ) else { continue }
                 let icon = resolvedApp?.icon
                     ?? NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil)
                     ?? NSImage()
-                let bundleID = resolvedApp?.bundleIdentifier ?? objectID.readProcessBundleID()
 
                 // Skip system daemons (siri, coreaudio, etc.) - they shouldn't appear in the apps list
                 if isSystemDaemon(bundleID: bundleID, name: name) { continue }
