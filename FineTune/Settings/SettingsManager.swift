@@ -25,6 +25,7 @@ struct IgnoredAppInfo: Codable, Equatable {
 nonisolated struct AppSettings: Codable, Equatable {
     // General
     var launchAtLogin: Bool = false
+    var externalControlEnabled: Bool = false
     var menuBarIconStyle: MenuBarIconStyle = .default
 
     // Audio
@@ -66,6 +67,7 @@ nonisolated struct AppSettings: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        externalControlEnabled = try c.decodeIfPresent(Bool.self, forKey: .externalControlEnabled) ?? false
         menuBarIconStyle = try c.decodeIfPresent(MenuBarIconStyle.self, forKey: .menuBarIconStyle) ?? .default
         defaultNewAppVolume = try c.decodeIfPresent(Float.self, forKey: .defaultNewAppVolume) ?? 1.0
         lockInputDevice = try c.decodeIfPresent(Bool.self, forKey: .lockInputDevice) ?? true
@@ -87,6 +89,15 @@ nonisolated struct AppSettings: Codable, Equatable {
 @MainActor
 final class SettingsManager {
     private var settings: Settings
+
+    /// Existing persistence only; discovering a running app does not register it.
+    var controlRememberedAppIdentifiers: Set<String> {
+        Set(settings.appVolumes.keys).union(settings.appMutes.keys)
+            .union(settings.appBoosts.keys).union(settings.appEQSettings.keys)
+            .union(settings.appDeviceRouting.keys).union(settings.appDeviceSelectionMode.keys)
+            .union(settings.appSelectedDeviceUIDs.keys).union(settings.pinnedApps)
+            .union(settings.pinnedAppInfo.keys)
+    }
     private var saveTask: Task<Void, Never>?
     private let settingsURL: URL
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "SettingsManager")
