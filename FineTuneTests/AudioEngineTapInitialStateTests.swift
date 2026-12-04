@@ -124,6 +124,7 @@ private struct Fixture {
     let settings: SettingsManager
     let deviceMonitor: MockAudioDeviceMonitor
     let deviceVolume: MockDeviceVolumeProviding
+    let processMonitor: StubProcessMonitor
     let app: AudioApp
     let device: AudioDevice
     let lastTap: () -> RecordingProcessTapController?
@@ -192,6 +193,7 @@ private func makeFixture(
         settings: settings,
         deviceMonitor: deviceMonitor,
         deviceVolume: mockVolume,
+        processMonitor: processMonitor,
         app: app,
         device: device,
         lastTap: { box.last }
@@ -208,6 +210,39 @@ private final class TapBox {
 @Suite("AudioEngine.tapInitialState — first-sound fix (PR-1)")
 @MainActor
 struct AudioEngineTapInitialStateTests {
+
+    @Test("Spotifast excludes the upstream Soloist signal only while relaying it")
+    func spotifastSelectsOneCopyOfTheTrack() {
+        var sources = SpotifastAudioSources(soloist: [2])
+        #expect(sources.captureSources(from: [2]) == [2]) // Direct Soloist playback
+        sources.isRelaying = true
+        #expect(sources.captureSources(from: [1, 2, 3]) == [1, 3]) // Parent and independent helper
+        #expect(sources.captureSources(from: [1]) == [1]) // Built-in player
+    }
+
+    @Test("Switching Spotifast from direct Soloist to relayed playback replaces the live tap")
+    func spotifastFollowsTheNewSource() async throws {
+        let fix = makeFixture()
+        var player = AudioApp(id: 123, processObjectIDs: [2], name: "Spotifast",
+                              icon: NSImage(), bundleID: "rocks.spotifast.Spotifast")
+        fix.processMonitor.activeApps = [player]
+        fix.settings.setDeviceRouting(for: player.persistenceIdentifier, deviceUID: fix.device.uid)
+        fix.engine.applyPersistedSettings()
+        let direct = try #require(fix.lastTap())
+        #expect(direct.app.processObjectIDs == [2])
+
+        player.processObjectIDs = [1]
+        fix.processMonitor.activeApps = [player]
+        fix.processMonitor.onAppsChanged?([player])
+        let deadline = ContinuousClock.now + .seconds(2)
+        while fix.lastTap() === direct && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let relayed = try #require(fix.lastTap())
+        #expect(direct.events.contains(.invalidate))
+        #expect(relayed.app.processObjectIDs == [1])
+        #expect(relayed.currentDeviceUIDs == [fix.device.uid])
+    }
 
     // MARK: Single-knob derivation
 
