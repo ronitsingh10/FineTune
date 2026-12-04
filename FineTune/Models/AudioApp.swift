@@ -3,8 +3,10 @@ import AppKit
 import AudioToolbox
 
 struct AudioApp: Identifiable, Hashable {
+    static let spotifastBundleID = "rocks.spotifast.Spotifast"
+
     let id: pid_t
-    let processObjectIDs: [AudioObjectID]
+    var processObjectIDs: [AudioObjectID]
     let name: String
     let icon: NSImage
     let bundleID: String?

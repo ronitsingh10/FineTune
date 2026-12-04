@@ -9,6 +9,16 @@ private struct AppFingerprint: Hashable {
     let objectIDs: [AudioObjectID]
 }
 
+/// Spotifast's native route captures Soloist, then plays that audio from the parent.
+struct SpotifastAudioSources {
+    var soloist: Set<AudioObjectID> = []
+    var isRelaying = false
+
+    func captureSources(from group: [AudioObjectID]) -> [AudioObjectID] {
+        isRelaying ? group.filter { !soloist.contains($0) } : group
+    }
+}
+
 @Observable
 @MainActor
 final class AudioProcessMonitor: AudioProcessMonitoring {
@@ -77,7 +87,7 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
 
     // Property listeners
     private var processListListenerBlock: AudioObjectPropertyListenerBlock?
-    private var processListenerBlocks: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:]
+    private var processListenerBlocks: [AudioObjectID: (addresses: [AudioObjectPropertyAddress], block: AudioObjectPropertyListenerBlock)] = [:]
     private var monitoredProcesses: Set<AudioObjectID> = []
     private var periodicRefreshTask: Task<Void, Never>?
 
@@ -212,6 +222,7 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
             let myPID = ProcessInfo.processInfo.processIdentifier
 
             var appsByPID: [pid_t: AudioApp] = [:]
+            var spotifastSources: [pid_t: SpotifastAudioSources] = [:]
 
             for objectID in processIDs {
                 guard let pid = try? objectID.readProcessPID(), pid != myPID else { continue }
@@ -238,6 +249,18 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 // Skip system daemons (siri, coreaudio, etc.) - they shouldn't appear in the apps list
                 if isSystemDaemon(bundleID: bundleID, name: name) { continue }
 
+                if bundleID == AudioApp.spotifastBundleID {
+                    if isHelper {
+                        if ProcessNameLookup.name(for: pid) == "soloist" {
+                            spotifastSources[parentPID, default: .init()].soloist.insert(objectID)
+                        }
+                    } else {
+                        spotifastSources[parentPID, default: .init()].isRelaying =
+                            (try? objectID.readBool(kAudioProcessPropertyIsRunningInput)) == true &&
+                            (try? objectID.readBool(kAudioProcessPropertyIsRunningOutput)) == true
+                    }
+                }
+
                 // Merge helper process objectIDs into parent app entry
                 if let existing = appsByPID[parentPID] {
                     if !existing.processObjectIDs.contains(objectID) {
@@ -262,6 +285,13 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                         bundleID: bundleID,
                         isHelperBacked: isHelper
                     )
+                }
+            }
+
+            for (pid, sources) in spotifastSources {
+                if var app = appsByPID[pid] {
+                    app.processObjectIDs = sources.captureSources(from: app.processObjectIDs)
+                    appsByPID[pid] = app
                 }
             }
 
@@ -303,11 +333,11 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
     }
 
     private func addProcessListener(for objectID: AudioObjectID) {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioProcessPropertyIsRunning,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
+        var selectors = [kAudioProcessPropertyIsRunning]
+        if objectID.readProcessBundleID() == AudioApp.spotifastBundleID {
+            // The native relay can start or stop while the process itself stays active.
+            selectors += [kAudioProcessPropertyIsRunningInput, kAudioProcessPropertyIsRunningOutput]
+        }
 
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             Task { @MainActor [weak self] in
@@ -315,28 +345,25 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
             }
         }
 
-        let status = AudioObjectAddPropertyListenerBlock(objectID, &address, .main, block)
-
-        if status == noErr {
-            processListenerBlocks[objectID] = block
-        } else {
-            logger.warning("Failed to add isRunning listener for \(objectID): \(status)")
+        let registered = selectors.compactMap { selector -> AudioObjectPropertyAddress? in
+            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                                     mElement: kAudioObjectPropertyElementMain)
+            let status = AudioObjectAddPropertyListenerBlock(objectID, &address, .main, block)
+            if status != noErr {
+                logger.warning("Failed to add process listener for \(objectID): \(status)")
+            }
+            return status == noErr ? address : nil
         }
+        processListenerBlocks[objectID] = (registered, block)
     }
 
     private func removeProcessListener(for objectID: AudioObjectID) {
-        guard let block = processListenerBlocks.removeValue(forKey: objectID) else { return }
-
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioProcessPropertyIsRunning,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-
-        let status = AudioObjectRemovePropertyListenerBlock(objectID, &address, .main, block)
-        // Tolerate kAudioHardwareBadObjectError (-66680): process object already destroyed
-        if status != noErr && status != OSStatus(kAudioHardwareBadObjectError) {
-            logger.warning("Failed to remove isRunning listener for \(objectID): \(status)")
+        guard let listener = processListenerBlocks.removeValue(forKey: objectID) else { return }
+        for var address in listener.addresses {
+            let status = AudioObjectRemovePropertyListenerBlock(objectID, &address, .main, listener.block)
+            if status != noErr && status != OSStatus(kAudioHardwareBadObjectError) {
+                logger.warning("Failed to remove process listener for \(objectID): \(status)")
+            }
         }
     }
 

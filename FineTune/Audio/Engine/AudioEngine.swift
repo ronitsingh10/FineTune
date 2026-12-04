@@ -37,6 +37,8 @@ final class AudioEngine {
     var pendingAliveWatcherCount: Int { aliveWatchers.count }
 
     private var appliedPIDs: Set<pid_t> = []
+    private var replacingSpotifastTaps: Set<ObjectIdentifier> = []
+    private var retrySourceActivation = false
     private var appDeviceRouting: [pid_t: String] = [:]  // pid → deviceUID (always explicit)
     private var followsDefault: Set<pid_t> = []  // Apps that follow system default
     /// The last output default confirmed by FineTune (user change or programmatic switch).
@@ -585,6 +587,7 @@ final class AudioEngine {
 
     func stop() {
         stopHealthMonitor()
+        retrySourceActivation = false
         processMonitor.stop()
         deviceMonitor.stop()
         for tap in taps.values {
@@ -1098,8 +1101,13 @@ final class AudioEngine {
         }
 
         for app in apps {
-            guard !appliedPIDs.contains(app.id) else { continue }
             guard !settingsManager.isIgnored(app.persistenceIdentifier) else { continue }
+            if app.bundleID == AudioApp.spotifastBundleID, let tap = taps[app.id],
+               tap.app.processObjectIDs != app.processObjectIDs {
+                Task { await replaceSpotifastTap(tap) }
+                continue
+            }
+            guard !appliedPIDs.contains(app.id) else { continue }
 
             // Load saved device selection mode (single vs multi)
             let savedMode = volumeState.loadSavedDeviceSelectionMode(for: app.id, identifier: app.persistenceIdentifier)
@@ -1888,6 +1896,11 @@ final class AudioEngine {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled, let self else { return }
 
+                if self.retrySourceActivation {
+                    self.retrySourceActivation = false
+                    self.applyPersistedSettings()
+                }
+
                 // Skip entirely when no taps exist — avoids unnecessary work at idle (#176)
                 guard !self.taps.isEmpty else { continue }
 
@@ -1921,7 +1934,7 @@ final class AudioEngine {
                         if misses >= 3 {
                             self.logger.warning("Tap for PID \(pid) unresponsive (\(misses) misses), recreating")
                             consecutiveMisses[pid] = 0
-                            await self.recreateTap(for: pid)
+                            await self.recreateTap(tap)
                         }
                     }
                 }
@@ -1938,11 +1951,36 @@ final class AudioEngine {
         healthMonitorTask = nil
     }
 
+    private func replaceSpotifastTap(_ tap: any ProcessTapControlling) async {
+        let pid = tap.app.id
+        let identity = ObjectIdentifier(tap)
+        guard taps[pid] === tap, replacingSpotifastTaps.insert(identity).inserted else { return }
+        await tap.invalidateAsync()
+        replacingSpotifastTaps.remove(identity)
+        // Ignore or shutdown may have retired this tap while Core Audio was stopping.
+        guard taps[pid] === tap else { return }
+        taps.removeValue(forKey: pid)
+        appliedPIDs.remove(pid)
+        tapRecoveryCooldownUntil[pid] = Date().addingTimeInterval(20)
+        // The relay and selected output may both have changed during teardown.
+        applyPersistedSettings()
+        if taps[pid] == nil, apps.contains(where: { $0.id == pid && $0.bundleID == AudioApp.spotifastBundleID }),
+           !settingsManager.isIgnored(tap.app.persistenceIdentifier) {
+            retrySourceActivation = true
+        }
+    }
+
     /// Tears down and recreates a tap for a given PID, preserving routing and settings.
     /// Async: awaits full CoreAudio resource teardown before creating the replacement tap
     /// to prevent orphaned IO procs from accumulating (issue #176).
-    private func recreateTap(for pid: pid_t) async {
-        guard let oldTap = taps.removeValue(forKey: pid) else { return }
+    private func recreateTap(_ oldTap: any ProcessTapControlling) async {
+        let pid = oldTap.app.id
+        guard taps[pid] === oldTap else { return }
+        if oldTap.app.bundleID == AudioApp.spotifastBundleID {
+            await replaceSpotifastTap(oldTap)
+            return
+        }
+        taps.removeValue(forKey: pid)
         let deviceUIDs = oldTap.currentDeviceUIDs
         await oldTap.invalidateAsync()
 
@@ -1992,7 +2030,7 @@ final class AudioEngine {
                 try await tap.recreateForOutputRateChange()
             } catch {
                 logger.error("[RATE] Recreate failed for PID \(pid): \(error.localizedDescription) — falling back to full recreate")
-                await recreateTap(for: pid)
+                await recreateTap(tap)
             }
         }
     }
