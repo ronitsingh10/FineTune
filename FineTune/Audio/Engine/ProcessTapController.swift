@@ -385,12 +385,16 @@ final class ProcessTapController: ProcessTapControlling {
         }
 
         // Sub-tap drift comp must be OFF when the tap source and output share a clock domain:
-        // Bluetooth (tap and output both follow the BT clock — enabling it makes the HAL insert/
-        // delete a sample on the ~50ppm BT-vs-crystal offset every ~0.7s, the rhythmic call crackle)
-        // and virtual sources (burst delivery looks like drift). ON for wired/USB where the crystal
-        // domains genuinely differ. Defaults OFF on an unresolvable device (less wrong on unknown BT).
-        let isPrimaryBTOutput = audioDeviceID(for: plan.clockDeviceUID)?.isBluetoothDevice() ?? true
-        let tapDriftCompensation = !isTapSourceVirtual() && !isPrimaryBTOutput
+        // Bluetooth and AirPlay (tap and output both follow the wireless/network clock —
+        // enabling it makes the HAL insert/delete samples on clock jitter) and virtual sources
+        // (burst delivery looks like drift). ON for wired/USB where crystal domains genuinely
+        // differ. Defaults OFF on an unresolvable device (less wrong on unknown BT/AirPlay).
+        let primaryTransport = audioDeviceID(for: plan.clockDeviceUID)?.readTransportType()
+        let isSharedClockOutput = primaryTransport == nil
+            || primaryTransport == .bluetooth
+            || primaryTransport == .bluetoothLE
+            || primaryTransport == .airPlay
+        let tapDriftCompensation = !isTapSourceVirtual() && !isSharedClockOutput
 
         return [
             kAudioAggregateDeviceNameKey: name,
@@ -887,11 +891,11 @@ final class ProcessTapController: ProcessTapControlling {
 
         logger.info("[CROSSFADE] Step 1: Reading device volumes for compensation")
 
-        var isBluetoothDestination = false
+        var isExtendedWarmupDestination = false
         if let destDevice = deviceMonitor?.device(for: primaryDeviceUID) {
             let transport = destDevice.id.readTransportType()
-            isBluetoothDestination = (transport == .bluetooth || transport == .bluetoothLE)
-            logger.debug("[CROSSFADE] Destination device: BT=\(isBluetoothDestination)")
+            isExtendedWarmupDestination = (transport == .bluetooth || transport == .bluetoothLE || transport == .airPlay)
+            logger.debug("[CROSSFADE] Destination device: extendedWarmup=\(isExtendedWarmupDestination) (\(transport))")
         }
 
         logger.info("[CROSSFADE] Step 2: Preparing crossfade state")
@@ -913,11 +917,11 @@ final class ProcessTapController: ProcessTapControlling {
             }
         }
 
-        if isBluetoothDestination {
-            logger.info("[CROSSFADE] Destination is Bluetooth - using extended warmup")
+        if isExtendedWarmupDestination {
+            logger.info("[CROSSFADE] Destination is Bluetooth/AirPlay - using extended warmup")
         }
 
-        let warmupMs = isBluetoothDestination ? 300 : 50
+        let warmupMs = isExtendedWarmupDestination ? 300 : 50
         logger.info("[CROSSFADE] Step 4: Waiting for secondary tap warmup (\(warmupMs)ms)...")
         try await Task.sleep(for: .milliseconds(UInt64(warmupMs)))
 
@@ -925,7 +929,7 @@ final class ProcessTapController: ProcessTapControlling {
         crossfadeState.beginCrossfading()
         logger.info("[CROSSFADE] Step 5: Crossfade in progress (\(CrossfadeConfig.duration * 1000)ms)")
 
-        let timeoutMs = Int(CrossfadeConfig.duration * 1000) + (isBluetoothDestination ? 400 : 100)
+        let timeoutMs = Int(CrossfadeConfig.duration * 1000) + (isExtendedWarmupDestination ? 400 : 100)
         let pollIntervalMs: UInt64 = 5
         var elapsedMs: Int = 0
 

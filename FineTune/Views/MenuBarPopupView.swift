@@ -207,6 +207,7 @@ struct MenuBarPopupView: View {
             isPopupVisible = true
             popupVisibility.isVisible = true
             audioEngine.bluetoothDeviceMonitor.refresh()
+            audioEngine.sonosMonitor.setPopupVisible(true)
             syncNavOrder()
             hasKeyboardEngaged = false
             selectedRow = nil
@@ -219,6 +220,7 @@ struct MenuBarPopupView: View {
             else { return }
             isPopupVisible = false
             popupVisibility.isVisible = false
+            audioEngine.sonosMonitor.setPopupVisible(false)
             hasKeyboardEngaged = false
             selectedRow = nil
         }
@@ -336,6 +338,13 @@ struct MenuBarPopupView: View {
             // Devices section (tabbed: Output / Input)
             devicesSection
 
+            if !showingInputDevices && !isEditingDevicePriority && !audioEngine.sonosMonitor.rooms.isEmpty {
+                Divider()
+                    .padding(.vertical, DesignTokens.Spacing.xs)
+
+                sonosSection
+            }
+
             Divider()
                 .padding(.vertical, DesignTokens.Spacing.xs)
 
@@ -391,6 +400,14 @@ struct MenuBarPopupView: View {
         guard let uid = deviceVolumeMonitor.defaultDeviceUID,
               let device = sortedDevices.first(where: { $0.uid == uid }) else {
             return "No Output"
+        }
+        return displayName(for: device)
+    }
+
+    private func displayName(for device: AudioDevice) -> String {
+        if device.id.readTransportType() == .airPlay,
+           let sonosLabel = audioEngine.sonosMonitor.airPlayDisplayName(forDeviceName: device.name) {
+            return sonosLabel
         }
         return device.name
     }
@@ -502,6 +519,49 @@ struct MenuBarPopupView: View {
     @ViewBuilder
     private var devicesSection: some View {
         devicesContent
+    }
+
+    @ViewBuilder
+    private var sonosSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                SectionHeader(title: "Sonos")
+                Spacer()
+                if audioEngine.sonosMonitor.primaryGroup != nil {
+                    Button {
+                        audioEngine.sonosMonitor.togglePlayPause()
+                    } label: {
+                        Image(systemName: audioEngine.sonosMonitor.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DesignTokens.Colors.interactiveDefault)
+                            .frame(
+                                minWidth: DesignTokens.Dimensions.minTouchTarget,
+                                minHeight: DesignTokens.Dimensions.minTouchTarget
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(audioEngine.sonosMonitor.isPlaying ? "Pause Sonos" : "Play Sonos")
+                    .accessibilityLabel(audioEngine.sonosMonitor.isPlaying ? "Pause Sonos" : "Play Sonos")
+                }
+            }
+            .padding(.bottom, DesignTokens.Spacing.xs)
+
+            ForEach(audioEngine.sonosMonitor.rooms) { room in
+                let isGroupPlaying = audioEngine.sonosMonitor.groups
+                    .first(where: { $0.id == room.groupID })?.isPlaying ?? false
+                SonosRoomRow(
+                    room: room,
+                    isGroupPlaying: isGroupPlaying,
+                    onVolumeChange: { newVolume in
+                        audioEngine.sonosMonitor.setVolume(for: room.id, to: newVolume)
+                    },
+                    onMuteToggle: { muted in
+                        audioEngine.sonosMonitor.setMute(for: room.id, to: muted)
+                    }
+                )
+            }
+        }
     }
 
     private var devicesContent: some View {
@@ -619,7 +679,8 @@ struct MenuBarPopupView: View {
                             audioEngine.setAutoEQPreampEnabled(!audioEngine.autoEQPreampEnabled)
                         },
                         isFocused: hasKeyboardEngaged && selectedRow == .device(uid: device.uid),
-                        iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid)
+                        iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid),
+                        displayNameOverride: displayName(for: device)
                     )
                     .id(PopupKeyboardNavModel.RowID.device(uid: device.uid))
                 }
