@@ -29,6 +29,9 @@ final class AudioEngine {
     /// Closure to check if a device is alive. Overridable for testing.
     private let isAliveCheck: (AudioDeviceID) -> Bool
 
+    /// Closure to read a device's transport type. Overridable for testing.
+    private let transportTypeCheck: (AudioDeviceID) -> TransportType
+
     /// One-shot HAL listeners for devices that were present but not alive during priority resolution.
     /// Keyed by AudioDeviceID. Each entry holds the device UID, listener block, and a timeout task.
     private var aliveWatchers: [AudioDeviceID: (uid: String, block: AudioObjectPropertyListenerBlock, timeout: Task<Void, Never>)] = [:]
@@ -136,8 +139,10 @@ final class AudioEngine {
 
     /// Registers any output devices not yet in the priority list.
     /// Call this when devices change (not from computed properties).
+    /// Skips ephemeral AirPlay devices whose HAL UIDs change on every connection.
     func registerNewDevicesInPriority() {
         for device in outputDevices {
+            guard transportTypeCheck(device.id) != .airPlay else { continue }
             settingsManager.ensureDeviceInPriority(device.uid)
         }
         for device in inputDevices {
@@ -180,6 +185,7 @@ final class AudioEngine {
         deviceVolumeMonitor: (any DeviceVolumeProviding)? = nil,
         tapFactory: (@MainActor (AudioApp, [String], String?) throws -> any ProcessTapControlling)? = nil,
         isAlive: ((AudioDeviceID) -> Bool)? = nil,
+        readTransportType: ((AudioDeviceID) -> TransportType)? = nil,
         startMonitorsAutomatically: Bool = true
     ) {
         self.permission = permission
@@ -189,6 +195,7 @@ final class AudioEngine {
         self.autoEQProfileManager = autoEQProfileManager
         self.volumeState = VolumeState(settingsManager: manager)
         self.isAliveCheck = isAlive ?? { $0.isDeviceAlive() }
+        self.transportTypeCheck = readTransportType ?? { $0.readTransportType() }
 
         // If a custom deviceProvider is given, use it directly.
         // Otherwise create a real AudioDeviceMonitor (needed by DeviceVolumeMonitor and default tap factory).
@@ -1442,6 +1449,29 @@ final class AudioEngine {
 
     /// Called when a device appears - switches pinned apps back to their preferred device
     private func handleDeviceConnected(_ deviceUID: String, name deviceName: String) {
+        let transport = deviceMonitor.device(for: deviceUID).map { transportTypeCheck($0.id) }
+
+        // AirPlay endpoints appear in CoreAudio HAL with a brand-new ephemeral UID only when
+        // the user explicitly selects them in macOS Control Center / Sound Settings.
+        // Treat that connection as explicit user intent, not a hardware auto-switch:
+        // - Never persist the ephemeral UID into outputDevicePriority (avoids unbounded stale entries).
+        // - Never call restoreConfirmedDefault() (which immediately tears down the AirPlay session).
+        // - Never arm pendingAutoSwitch (so a subsequent default-output notification is accepted).
+        if transport == .airPlay {
+            deviceVolumeMonitor.refreshOutputDeviceStates()
+            if case .pendingAutoSwitch(_, let task) = outputPriorityState {
+                task.cancel()
+            }
+            outputPriorityState = .stable
+            lastAutoSwitchOverrideTime = nil
+            if deviceVolumeMonitor.defaultDeviceUID == deviceUID {
+                lastConfirmedDefaultUID = deviceUID
+                routeFollowsDefaultApps(to: deviceUID)
+            }
+            logger.info("AirPlay device connected (\(deviceName)); preserving macOS output selection")
+            return
+        }
+
         // Register newly connected device in priority list
         settingsManager.ensureDeviceInPriority(deviceUID)
 
@@ -1554,7 +1584,6 @@ final class AudioEngine {
         // Always enter PENDING_AUTOSWITCH for the newly connected device.
         // macOS may auto-switch to it multiple times during BT firmware handshake.
         // Without this grace period, auto-switches would be treated as "genuine user change".
-        let transport = deviceMonitor.device(for: deviceUID)?.id.readTransportType()
         let timeout = (transport == .bluetooth || transport == .bluetoothLE)
             ? btAutoSwitchGracePeriod
             : autoSwitchGracePeriod
@@ -1708,7 +1737,7 @@ final class AudioEngine {
                 timeoutTask.cancel()
                 restoreConfirmedDefault()
                 lastAutoSwitchOverrideTime = Date()
-                let transport = deviceMonitor.device(for: pendingUID)?.id.readTransportType()
+                let transport = deviceMonitor.device(for: pendingUID).map { transportTypeCheck($0.id) }
                 let timeout = (transport == .bluetooth || transport == .bluetoothLE)
                     ? btAutoSwitchGracePeriod
                     : autoSwitchGracePeriod
