@@ -1314,18 +1314,25 @@ final class AudioEngine {
     }
 
     /// Routes all followsDefault apps to the given device UID and switches their taps.
-    /// Early-exits if all apps are already routed to the target (avoids unnecessary tap switches).
+    /// Early-exits if all apps and live taps are already routed to the target.
     private func routeFollowsDefaultApps(to targetUID: String) {
-        guard !followsDefault.allSatisfy({ appDeviceRouting[$0] == targetUID }) else { return }
+        let allAlreadyRouted = followsDefault.allSatisfy { pid in
+            appDeviceRouting[pid] == targetUID
+                && (taps[pid].map { $0.currentDeviceUIDs == [targetUID] } ?? true)
+        }
+        guard !allAlreadyRouted else { return }
 
         for pid in followsDefault {
             appDeviceRouting[pid] = targetUID
         }
 
+        // Iterate over live taps (not `apps`) so apps whose CoreAudio process list
+        // transiently flickers during an AirPlay/output handoff still get routed.
         var tapsToSwitch: [(app: AudioApp, tap: any ProcessTapControlling)] = []
-        for app in apps {
-            guard followsDefault.contains(app.id), let tap = taps[app.id] else { continue }
-            tapsToSwitch.append((app, tap))
+        for tap in taps.values {
+            guard followsDefault.contains(tap.app.id),
+                  tap.currentDeviceUIDs != [targetUID] else { continue }
+            tapsToSwitch.append((tap.app, tap))
         }
         guard !tapsToSwitch.isEmpty else { return }
 
