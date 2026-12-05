@@ -10,6 +10,7 @@ final class AudioEngine {
     let processMonitor: any AudioProcessMonitoring
     let deviceMonitor: any AudioDeviceProviding
     let bluetoothDeviceMonitor: BluetoothDeviceMonitor
+    let sonosMonitor: SonosMonitor
     let deviceVolumeMonitor: any DeviceVolumeProviding
     let volumeState: VolumeState
     let settingsManager: SettingsManager
@@ -210,6 +211,7 @@ final class AudioEngine {
         }
         self.processMonitor = processMonitor ?? AudioProcessMonitor()
         self.bluetoothDeviceMonitor = BluetoothDeviceMonitor()
+        self.sonosMonitor = SonosMonitor()
 
         #if !APP_STORE
         let ddc = DDCController(settingsManager: manager)
@@ -274,6 +276,7 @@ final class AudioEngine {
                 }
                 self.deviceMonitor.start()
                 self.bluetoothDeviceMonitor.start()
+                self.sonosMonitor.start()
 
                 #if !APP_STORE
                 ddc.onProbeCompleted = { [weak self] in
