@@ -209,6 +209,25 @@ private final class TapBox {
 @MainActor
 struct AudioEngineTapInitialStateTests {
 
+    @Test("Idle audio clients are prewarmed only for software-controlled output",
+          arguments: [true, false])
+    func prewarmsIdleSoftwareOutput(software: Bool) throws {
+        let fix = makeFixture()
+        fix.deviceVolume.defaultDeviceUID = fix.device.uid
+        fix.deviceVolume.autoDetectedTiersByID[fix.device.id] = software ? .software : .hardware
+
+        #expect(fix.engine.apps.isEmpty)
+        fix.engine.applyPersistedSettings()
+
+        if software {
+            _ = try #require(capturedInitial(fix))
+            #expect(fix.lastTap()?.currentDeviceUID == fix.device.uid)
+        } else {
+            #expect(fix.lastTap() == nil)
+        }
+        #expect(fix.engine.apps.isEmpty)
+    }
+
     // MARK: Single-knob derivation
 
     @Test("EQ settings persisted for this app land in TapInitialState.eqSettings")
