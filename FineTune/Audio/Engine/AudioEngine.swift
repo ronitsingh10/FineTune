@@ -401,8 +401,36 @@ final class AudioEngine {
         }
     }
 
+    /// Active audio apps that are actively streaming (isRunning=true).
+    /// Non-streaming apps are excluded to avoid creating unnecessary taps
+    /// that waste CPU on silent identity-processed audio (#245).
     var apps: [AudioApp] {
         processMonitor.activeApps
+            .filter { $0.processObjectIDs.contains { $0.readProcessIsRunning() } }
+    }
+
+    /// Retain idle clients only where a single software-controlled output
+    /// needs an attached tap before the first audible buffer. Hardware-only
+    /// clients still wait for playback, and the UI still lists streaming apps.
+    private var tapEligibleApps: [AudioApp] {
+        processMonitor.activeApps.filter { app in
+            if app.processObjectIDs.contains(where: { $0.readProcessIsRunning() }) {
+                return true
+            }
+
+            let identifier = app.persistenceIdentifier
+            guard !settingsManager.isIgnored(identifier),
+                  settingsManager.getDeviceSelectionMode(for: identifier) != .multi else { return false }
+
+            let explicitOutput = settingsManager.isFollowingDefault(for: identifier)
+                ? nil
+                : settingsManager.getDeviceRouting(for: identifier).flatMap { deviceMonitor.device(for: $0) }
+            guard let output = explicitOutput
+                    ?? deviceVolumeMonitor.defaultDeviceUID.flatMap({ deviceMonitor.device(for: $0) }) else {
+                return false
+            }
+            return outputVolumeBackend(for: output.id) == .software
+        }
     }
 
     // MARK: - Displayable Apps (Active + Pinned Inactive)
@@ -1085,7 +1113,8 @@ final class AudioEngine {
         // tap activations can apply correction synchronously inside activate(initial:)
         // instead of falling back to the async resolve path. Imported profiles are
         // already loaded by AutoEQProfileManager.init.
-        let selectedProfileIDs: Set<String> = Set(apps.compactMap { app -> String? in
+        let eligibleApps = tapEligibleApps
+        let selectedProfileIDs: Set<String> = Set(eligibleApps.compactMap { app -> String? in
             let deviceUID = appDeviceRouting[app.id] ?? deviceVolumeMonitor.defaultDeviceUID
             guard let deviceUID, let selection = settingsManager.getAutoEQSelection(for: deviceUID) else { return nil }
             return selection.isEnabled ? selection.profileID : nil
@@ -1097,7 +1126,7 @@ final class AudioEngine {
             }
         }
 
-        for app in apps {
+        for app in eligibleApps {
             guard !appliedPIDs.contains(app.id) else { continue }
             guard !settingsManager.isIgnored(app.persistenceIdentifier) else { continue }
 
@@ -1313,7 +1342,7 @@ final class AudioEngine {
         }
 
         var tapsToSwitch: [(app: AudioApp, tap: any ProcessTapControlling)] = []
-        for app in apps {
+        for app in processMonitor.activeApps {
             guard followsDefault.contains(app.id), let tap = taps[app.id] else { continue }
             tapsToSwitch.append((app, tap))
         }
@@ -1760,6 +1789,8 @@ final class AudioEngine {
             // Genuine change to a live device — route followsDefault apps
             lastConfirmedDefaultUID = newDefaultUID
             routeFollowsDefaultApps(to: newDefaultUID)
+            applyPersistedSettings()
+            scheduleStaleCleanup()
 
             let affectedApps = apps.filter { followsDefault.contains($0.id) }
             if !affectedApps.isEmpty {
@@ -1802,7 +1833,8 @@ final class AudioEngine {
     }
 
     private func cleanupStaleTaps() {
-        let activePIDs = Set(apps.map { $0.id })
+        let eligibleApps = tapEligibleApps
+        let activePIDs = Set(eligibleApps.map { $0.id })
         let stalePIDs = Set(taps.keys).subtracting(activePIDs)
 
         // Cancel cleanup for PIDs that reappeared — but only if bundleID matches.
@@ -1811,7 +1843,7 @@ final class AudioEngine {
         for pid in activePIDs {
             guard let task = pendingCleanup[pid] else { continue }
 
-            let reappearedApp = apps.first { $0.id == pid }
+            let reappearedApp = eligibleApps.first { $0.id == pid }
             let existingTap = taps[pid]
 
             if let reappearedApp, let existingTap,
@@ -1841,7 +1873,7 @@ final class AudioEngine {
                 guard !Task.isCancelled else { return }
 
                 // Double-check still stale
-                let currentPIDs = Set(self.apps.map { $0.id })
+                let currentPIDs = Set(self.tapEligibleApps.map { $0.id })
                 guard !currentPIDs.contains(pid) else {
                     self.pendingCleanup.removeValue(forKey: pid)
                     return
