@@ -144,12 +144,20 @@ final class ProcessTapController: ProcessTapControlling {
     /// Primary device UID (clock source, first in array) - for backward compatibility
     var currentDeviceUID: String? { currentDeviceUIDs.first }
 
-    // Core Audio resources (primary tap) — TapResources enforces correct teardown order
-    private var primaryResources = TapResources()
+    // Keep ownership of both HAL slots separate from the controller's lifetime.
+    private let primaryTap = TapResourceOwner()
+    private let secondaryTap = TapResourceOwner()
     private var activated = false
 
-    // Secondary tap for crossfade
-    private var secondaryResources = TapResources()
+    private var primaryResources: TapResources {
+        get { primaryTap.resources }
+        set { primaryTap.resources = newValue }
+    }
+
+    private var secondaryResources: TapResources {
+        get { secondaryTap.resources }
+        set { secondaryTap.resources = newValue }
+    }
 
     /// Guard against re-entrant crossfade (ORCH-001)
     private var isSwitching = false
@@ -660,7 +668,8 @@ final class ProcessTapController: ProcessTapControlling {
         nextCallbackID += 1
         _primaryCallbackID = nextCallbackID
         let activateCallbackID = nextCallbackID
-        err = AudioDeviceCreateIOProcIDWithBlock(&primaryResources.deviceProcID, primaryResources.aggregateDeviceID, queue) { @Sendable [weak self] _, inInputData, _, outOutputData, _ in
+        let primaryAggregateID = primaryResources.aggregateDeviceID
+        err = AudioDeviceCreateIOProcIDWithBlock(&primaryResources.deviceProcID, primaryAggregateID, queue) { @Sendable [weak self] _, inInputData, _, outOutputData, _ in
             guard let self else {
                 // Zero output to prevent garbage audio if controller is deallocated
                 let outputs = UnsafeMutableAudioBufferListPointer(outOutputData)
@@ -867,8 +876,9 @@ final class ProcessTapController: ProcessTapControlling {
         _invalidating = false
     }
 
-    isolated deinit {
-        invalidate()
+    deinit {
+        crossfadeTask?.cancel()
+        // TapResourceOwner releases any remaining HAL handles off-thread.
     }
 
     // MARK: - Crossfade Operations
@@ -1037,7 +1047,8 @@ final class ProcessTapController: ProcessTapControlling {
         nextCallbackID += 1
         _secondaryCallbackID = nextCallbackID
         let secondaryCallbackID = nextCallbackID
-        err = AudioDeviceCreateIOProcIDWithBlock(&secondaryResources.deviceProcID, secondaryResources.aggregateDeviceID, queue) { @Sendable [weak self] _, inInputData, _, outOutputData, _ in
+        let secondaryAggregateID = secondaryResources.aggregateDeviceID
+        err = AudioDeviceCreateIOProcIDWithBlock(&secondaryResources.deviceProcID, secondaryAggregateID, queue) { @Sendable [weak self] _, inInputData, _, outOutputData, _ in
             guard let self else {
                 // Zero output to prevent garbage audio if controller is deallocated
                 let outputs = UnsafeMutableAudioBufferListPointer(outOutputData)

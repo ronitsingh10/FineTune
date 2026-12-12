@@ -1,4 +1,5 @@
 // FineTune/Models/DeviceIconCatalog.swift
+import AppKit
 import AudioToolbox
 import Foundation
 
@@ -111,7 +112,13 @@ enum DeviceIconCatalog {
             Entry(symbol: "music.note", keywords: ["music", "note"]),
             Entry(symbol: "opticaldisc.fill", keywords: ["cd", "disc", "player"]),
         ]),
-    ]
+    ].compactMap { category in
+        // The SF Symbols library varies with the OS. Omit glyphs this Mac cannot render.
+        let supported = category.entries.filter {
+            NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
+        }
+        return supported.isEmpty ? nil : Category(name: category.name, entries: supported)
+    }
 
     static let allEntries: [Entry] = categories.flatMap(\.entries)
 
@@ -165,7 +172,7 @@ enum DeviceIconCatalog {
             family = ["hifispeaker", "headphones", "speaker.wave.2.fill"]
         }
 
-        for symbol in family where !result.contains(symbol) {
+        for symbol in family where entryBySymbol[symbol] != nil && !result.contains(symbol) {
             result.append(symbol)
         }
         return result

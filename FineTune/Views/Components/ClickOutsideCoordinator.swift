@@ -5,9 +5,7 @@ import AppKit
 /// Uses the same pattern as PopoverHost for reliable click-outside detection.
 @MainActor
 final class ClickOutsideCoordinator {
-    private var localEventMonitor: Any?
-    private var globalEventMonitor: Any?
-    private var appDeactivateObserver: NSObjectProtocol?
+    private let eventMonitors = WindowEventMonitors()
 
     /// Installs monitors to detect clicks outside the specified frame.
     /// - Parameters:
@@ -17,7 +15,7 @@ final class ClickOutsideCoordinator {
         removeMonitors()
 
         // Local monitor: clicks within our app (outside component)
-        localEventMonitor = NSEvent.addLocalMonitorForEvents(
+        eventMonitors.local = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] event in
             guard self != nil else { return event }
@@ -31,7 +29,7 @@ final class ClickOutsideCoordinator {
         }
 
         // Global monitor: clicks in OTHER apps
-        globalEventMonitor = NSEvent.addGlobalMonitorForEvents(
+        eventMonitors.global = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in
             guard self != nil else { return }
@@ -41,7 +39,7 @@ final class ClickOutsideCoordinator {
         }
 
         // App deactivation: Command-Tab, clicking Dock, etc.
-        appDeactivateObserver = NotificationCenter.default.addObserver(
+        eventMonitors.deactivation = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
             object: nil,
             queue: .main
@@ -53,23 +51,9 @@ final class ClickOutsideCoordinator {
 
     /// Removes all installed monitors and observers.
     func removeMonitors() {
-        if let monitor = localEventMonitor {
-            NSEvent.removeMonitor(monitor)
-            localEventMonitor = nil
-        }
-        if let monitor = globalEventMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalEventMonitor = nil
-        }
-        if let observer = appDeactivateObserver {
-            NotificationCenter.default.removeObserver(observer)
-            appDeactivateObserver = nil
-        }
+        eventMonitors.removeAll()
     }
 
-    isolated deinit {
-        removeMonitors()
-    }
 }
 
 /// Converts a SwiftUI global frame to screen coordinates for hit testing.

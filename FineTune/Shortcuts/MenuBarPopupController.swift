@@ -55,6 +55,13 @@ final class MenuBarPopupController: MenuBarPopupControlling {
             NSApp.activate(ignoringOtherApps: true)
         }
 
+        if #unavailable(macOS 15) {
+            // Sonoma uses SwiftUI's window-style MenuBarExtra, whose button has its own action.
+            button.performClick(button)
+            button.isHighlighted = button.state != .off
+            return
+        }
+
         let location = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
         guard let event = NSEvent.mouseEvent(
             with: .leftMouseDown,
@@ -78,7 +85,7 @@ final class MenuBarPopupController: MenuBarPopupControlling {
 
     /// macOS renamed the concrete `NSStatusItem` runtime class in the macOS 26
     /// scene-based status item refactor. Keep both branches so we work across
-    /// the deployment-target floor (14.2) up through current 26.x.
+    /// the deployment-target floor (14.5) up through current 26.x.
     private static var concreteStatusItemClassName: String {
         if #available(macOS 26.0, *) {
             return "NSSceneStatusItem"
@@ -93,7 +100,7 @@ final class MenuBarPopupController: MenuBarPopupControlling {
 
         return NSApp.windows
             .filter { $0.className.contains("NSStatusBarWindow") }
-            .compactMap(Self.extractStatusItem(from:))
+            .compactMap { Self.extractStatusItem(from: $0) }
             // Multi-display setups with "Displays have separate Spaces" enabled produce
             // one NSStatusBarWindow per display; the inactive ones return an
             // `NSStatusItemReplicant` (a subclass of NSStatusItem). Skip replicants —

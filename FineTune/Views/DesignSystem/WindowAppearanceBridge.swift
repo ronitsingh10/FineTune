@@ -15,12 +15,14 @@ struct WindowAppearanceBridge: NSViewRepresentable {
     /// The desired `NSAppearance` to apply to the host window. `nil` means
     /// "inherit from the application", which is correct for the System mode.
     let appearance: NSAppearance?
+    var windowIdentifier: NSUserInterfaceItemIdentifier? = nil
 
     func makeNSView(context: Context) -> WindowAppearanceTrackerView {
         WindowAppearanceTrackerView()
     }
 
     func updateNSView(_ nsView: WindowAppearanceTrackerView, context: Context) {
+        nsView.windowIdentifier = windowIdentifier
         nsView.desiredAppearance = appearance
     }
 }
@@ -41,14 +43,22 @@ final class WindowAppearanceTrackerView: NSView {
     var desiredAppearance: NSAppearance? {
         didSet { applyAppearance() }
     }
+    var windowIdentifier: NSUserInterfaceItemIdentifier? {
+        didSet { identifyWindow() }
+    }
     private var appearanceObservation: NSKeyValueObservation?
 
     private func applyAppearance() {
         window?.appearance = desiredAppearance ?? NSApp.effectiveAppearance
     }
 
+    private func identifyWindow() {
+        if let windowIdentifier { window?.identifier = windowIdentifier }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        identifyWindow()
         applyAppearance()
         appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
             MainActor.assumeIsolated {
