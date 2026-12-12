@@ -60,9 +60,7 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
         @Binding var isPresented: Bool
         var panel: NSPanel?
         var hostingView: NSHostingView<AnyView>?
-        nonisolated(unsafe) var localEventMonitor: Any?
-        nonisolated(unsafe) var globalEventMonitor: Any?
-        nonisolated(unsafe) var appDeactivateObserver: NSObjectProtocol?
+        private let eventMonitors = WindowEventMonitors()
         weak var parentWindow: NSWindow?
 
         init(isPresented: Binding<Bool>) {
@@ -130,7 +128,7 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
             let triggerFrame = parentWindow.convertToScreen(parentView.convert(parentView.bounds, to: nil))
 
             // Local monitor: clicks within our app (outside panel AND outside trigger)
-            localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            eventMonitors.local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
                 guard let self = self, let panel = self.panel else { return event }
                 let mouseLocation = NSEvent.mouseLocation
                 let isInPanel = panel.frame.contains(mouseLocation)
@@ -144,12 +142,12 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
             }
 
             // Global monitor: clicks in OTHER apps (dismisses panel + parent)
-            globalEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            eventMonitors.global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 self?.dismissPanel(reKeyParent: false)
             }
 
             // Dismiss when app loses focus (Command-Tab, click other app, quit, etc.)
-            appDeactivateObserver = NotificationCenter.default.addObserver(
+            eventMonitors.deactivation = NotificationCenter.default.addObserver(
                 forName: NSApplication.didResignActiveNotification,
                 object: nil,
                 queue: .main
@@ -184,18 +182,7 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
         ///   re-keys then resigns the parent so FluidMenuBarExtra dismisses it too
         ///   (external click or app deactivation).
         func dismissPanel(reKeyParent: Bool = true) {
-            if let monitor = localEventMonitor {
-                NSEvent.removeMonitor(monitor)
-                localEventMonitor = nil
-            }
-            if let monitor = globalEventMonitor {
-                NSEvent.removeMonitor(monitor)
-                globalEventMonitor = nil
-            }
-            if let observer = appDeactivateObserver {
-                NotificationCenter.default.removeObserver(observer)
-                appDeactivateObserver = nil
-            }
+            eventMonitors.removeAll()
             // Remove child window relationship
             if let panel = panel, let parent = panel.parent {
                 parent.removeChildWindow(panel)
@@ -222,16 +209,5 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
             }
         }
 
-        deinit {
-            if let monitor = localEventMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let monitor = globalEventMonitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            if let observer = appDeactivateObserver {
-                NotificationCenter.default.removeObserver(observer)
-            }
-        }
     }
 }

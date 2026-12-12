@@ -2,6 +2,25 @@
 import AudioToolbox
 import os
 
+/// Owns the current HAL handles for a tap slot. Setup and explicit teardown
+/// access the slot on the main actor. Only the final owner release may happen
+/// off-main (for example, when a weak IO callback drops its last reference).
+@MainActor
+final class TapResourceOwner {
+    // Deinit has exclusive access. It hands only the HAL handles to the worker
+    // queue, never the controller or its main-actor state.
+    private nonisolated(unsafe) var storage = TapResources()
+
+    var resources: TapResources {
+        get { storage }
+        set { storage = newValue }
+    }
+
+    deinit {
+        if storage.isActive { storage.destroyAsync() }
+    }
+}
+
 /// Encapsulates Core Audio tap and aggregate device resources.
 /// Provides safe cleanup with correct teardown order.
 ///
