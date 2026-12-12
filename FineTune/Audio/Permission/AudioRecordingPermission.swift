@@ -79,7 +79,7 @@ final class AudioRecordingPermission {
     private static let tccServiceAudioCapture = "kTCCServiceAudioCapture" as CFString
 
     private typealias PreflightFunc = @convention(c) (CFString, CFDictionary?) -> Int
-    private typealias RequestFunc = @convention(c) (CFString, CFDictionary?, @escaping (Bool) -> Void) -> Void
+    private typealias RequestFunc = @convention(c) (CFString, CFDictionary?, @escaping @Sendable (Bool) -> Void) -> Void
 
     private static let apiHandle: UnsafeMutableRawPointer? = {
         dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
@@ -106,7 +106,7 @@ final class AudioRecordingPermission {
         return spi(tccServiceAudioCapture, nil)
     }
 
-    private static func requestAccess(completion: @escaping (Bool) -> Void) {
+    private static func requestAccess(completion: @escaping @Sendable (Bool) -> Void) {
         guard let spi = requestSPI else {
             logger.warning("TCC request SPI unavailable")
             completion(false)

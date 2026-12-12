@@ -22,7 +22,7 @@ struct IgnoredAppInfo: Codable, Equatable {
 
 // MARK: - App-Wide Settings Model
 
-nonisolated struct AppSettings: Codable, Equatable {
+struct AppSettings: Codable, Equatable {
     // General
     var launchAtLogin: Bool = false
     var menuBarIconStyle: MenuBarIconStyle = .default

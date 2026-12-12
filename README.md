@@ -115,7 +115,8 @@ open FineTune.xcodeproj
 
 ## Requirements
 
-- macOS 15.0 (Sequoia) or later
+- Published downloads: macOS 15.0 (Sequoia) or later.
+- macOS 14.5 (Sonoma): [build from source](CONTRIBUTING.md#building-from-source).
 - Audio capture permission (prompted on first launch)
 
 ## Support

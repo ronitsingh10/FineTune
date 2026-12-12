@@ -4,6 +4,8 @@ Thank you for your interest in contributing to FineTune!
 
 ## Building from Source
 
+FineTune can be built with Xcode 16.2 on macOS Sonoma 14.5. Sonoma uses the system menu bar popup; newer macOS versions use FluidMenuBarExtra.
+
 1. Clone the repository:
    ```bash
    git clone https://github.com/ronitsingh10/FineTune.git
@@ -21,6 +23,14 @@ Thank you for your interest in contributing to FineTune!
    - Select your team from the dropdown
 
 4. Build and run (Cmd+R)
+
+For a local debug build without a signing certificate, run from the repository root:
+
+```bash
+xcodebuild -scheme FineTune -configuration Debug -destination 'platform=macOS' \
+  -derivedDataPath /tmp/FineTuneBuild CODE_SIGNING_ALLOWED=NO build
+open /tmp/FineTuneBuild/Build/Products/Debug/FineTune.app
+```
 
 ## Submitting Issues
 

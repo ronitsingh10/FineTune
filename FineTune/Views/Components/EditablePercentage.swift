@@ -64,13 +64,7 @@ struct EditablePercentage: View {
         }
         .padding(.horizontal, isVisuallyEditing ? 6 : 4)
         .padding(.vertical, isVisuallyEditing ? 2 : 1)
-        .background {
-            GeometryReader { geo in
-                Color.clear
-                    .preference(key: FramePreferenceKey.self, value: geo.frame(in: .global))
-            }
-        }
-        .onPreferenceChange(FramePreferenceKey.self) { frame in
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
             updateScreenFrame(from: frame)
         }
         .background {
@@ -157,15 +151,6 @@ struct EditablePercentage: View {
 
     private func updateScreenFrame(from globalFrame: CGRect) {
         componentFrame = screenFrame(from: globalFrame)
-    }
-}
-
-// MARK: - Preference Key for Frame Tracking
-
-private struct FramePreferenceKey: PreferenceKey {
-    static let defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
-        value = nextValue()
     }
 }
 

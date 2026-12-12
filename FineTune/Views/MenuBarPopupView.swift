@@ -4,6 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MenuBarPopupView: View {
+    private static let popupWindowIdentifier = NSUserInterfaceItemIdentifier("FineTune.MenuBarPopup")
     @Bindable var audioEngine: AudioEngine
     @Bindable var deviceVolumeMonitor: DeviceVolumeMonitor
     @ObservedObject var updateManager: UpdateManager
@@ -140,7 +141,10 @@ struct MenuBarPopupView: View {
         .padding(popupDimensions.contentPadding)
         .frame(width: popupDimensions.width)
         .background(
-            WindowAppearanceBridge(appearance: audioEngine.settingsManager.appSettings.appearance.nsAppearance)
+            WindowAppearanceBridge(
+                appearance: audioEngine.settingsManager.appSettings.appearance.nsAppearance,
+                windowIdentifier: Self.popupWindowIdentifier
+            )
                 .frame(width: 0, height: 0)
         )
         .darkGlassBackground()
@@ -197,12 +201,10 @@ struct MenuBarPopupView: View {
             updateSortedDevices()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
-            // Global notification — fires for every window in the process. Filter to
-            // FluidMenuBarExtra's popup window so unrelated windows (the HID-tap
-            // primer, NSAlert panels, etc.) don't mark the popup as visible and
-            // suppress the HUD.
+            // Ignore auxiliary windows so they don’t suppress the HUD.
             guard let window = notification.object as? NSWindow,
-                  String(describing: type(of: window)).contains("FluidMenuBarExtra")
+                  window.identifier == Self.popupWindowIdentifier
+                    || String(describing: type(of: window)).contains("FluidMenuBarExtra")
             else { return }
             isPopupVisible = true
             popupVisibility.isVisible = true
@@ -215,7 +217,8 @@ struct MenuBarPopupView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { notification in
             guard let window = notification.object as? NSWindow,
-                  String(describing: type(of: window)).contains("FluidMenuBarExtra")
+                  window.identifier == Self.popupWindowIdentifier
+                    || String(describing: type(of: window)).contains("FluidMenuBarExtra")
             else { return }
             isPopupVisible = false
             popupVisibility.isVisible = false

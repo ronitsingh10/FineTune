@@ -3,7 +3,7 @@ import Foundation
 import os
 
 /// Parses EqualizerAPO ParametricEQ.txt files into AutoEQ profiles.
-nonisolated enum AutoEQParser {
+enum AutoEQParser {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "AutoEQParser")
 
     // MARK: - ParametricEQ.txt Parsing

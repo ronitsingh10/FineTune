@@ -36,8 +36,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 }
 
+@MainActor
+protocol FineTuneMenuBarScene {
+    associatedtype Extra: Scene
+    static func make(image: NSImage, isInserted: Binding<Bool>, content: AnyView) -> Extra
+}
+
+private enum FluidExtra: FineTuneMenuBarScene {
+    static func make(image: NSImage, isInserted: Binding<Bool>, content: AnyView) -> some Scene {
+        FluidMenuBarExtra("FineTune", image: image, isInserted: isInserted) { content }
+    }
+}
+
+private enum SonomaExtra: FineTuneMenuBarScene {
+    static func make(image: NSImage, isInserted: Binding<Bool>, content: AnyView) -> some Scene {
+        MenuBarExtra(isInserted: isInserted) {
+            content
+        } label: {
+            Image(nsImage: image).accessibilityLabel("FineTune")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
 @main
-struct FineTuneApp: App {
+@MainActor
+enum FineTuneMain {
+    static func main() {
+        // FluidMenuBarExtra crashes while building its SwiftUI scene on Sonoma.
+        if #available(macOS 15, *) {
+            FineTuneApp<FluidExtra>.main()
+        } else {
+            FineTuneApp<SonomaExtra>.main()
+        }
+    }
+}
+
+struct FineTuneApp<MenuBar: FineTuneMenuBarScene>: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var audioEngine: AudioEngine
     @State private var accessibility: AccessibilityPermissionService
@@ -58,9 +93,7 @@ struct FineTuneApp: App {
     private let launchIconImage: NSImage
 
     var body: some Scene {
-        // Declared before FluidMenuBarExtra so this Settings scene wins over
-        // FluidMenuBarExtra's `Settings {}` placeholder. Both ⌘, and the
-        // gear button route here via openSettings().
+        // Keep the real Settings scene ahead of FluidExtra's placeholder.
         Settings {
             SettingsRootView(
                 settings: audioEngine.settingsManager,
@@ -73,9 +106,7 @@ struct FineTuneApp: App {
                 updateManager: updateManager
             )
         }
-        FluidMenuBarExtra("FineTune", image: launchIconImage, isInserted: $showMenuBarExtra) {
-            menuBarContent
-        }
+        MenuBar.make(image: launchIconImage, isInserted: $showMenuBarExtra, content: AnyView(menuBarContent))
     }
 
     @ViewBuilder
@@ -220,6 +251,10 @@ struct FineTuneApp: App {
         )
         _menuBarPopupController = State(initialValue: popupController)
         _shortcutsRegistry = State(initialValue: registry)
+        if #unavailable(macOS 15) {
+            // Native MenuBarExtra mounts the popup lazily. Register before its first open.
+            DispatchQueue.main.async { registry.start() }
+        }
         _resolver = State(initialValue: resolver)
 
         // Pass engine to AppDelegate
@@ -236,7 +271,7 @@ struct FineTuneApp: App {
         UNUserNotificationCenter.current().delegate = _appDelegate.wrappedValue
 
         // Request notification authorization (for device disconnect alerts)
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, error in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { @Sendable _, error in
             if let error {
                 logger.error("Notification authorization error: \(error.localizedDescription)")
             }

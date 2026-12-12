@@ -244,13 +244,7 @@ private struct EditablePriority: View {
         }
         .padding(.horizontal, isEditing ? 4 : 2)
         .padding(.vertical, isEditing ? 2 : 1)
-        .background {
-            GeometryReader { geo in
-                Color.clear
-                    .preference(key: PriorityFrameKey.self, value: geo.frame(in: .global))
-            }
-        }
-        .onPreferenceChange(PriorityFrameKey.self) { frame in
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
             updateScreenFrame(from: frame)
         }
         .background {
@@ -321,15 +315,6 @@ private struct EditablePriority: View {
 
     private func updateScreenFrame(from globalFrame: CGRect) {
         componentFrame = screenFrame(from: globalFrame)
-    }
-}
-
-// MARK: - Preference Key
-
-private struct PriorityFrameKey: PreferenceKey {
-    static let defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
-        value = nextValue()
     }
 }
 

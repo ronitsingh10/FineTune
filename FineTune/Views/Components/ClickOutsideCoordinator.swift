@@ -5,9 +5,9 @@ import AppKit
 /// Uses the same pattern as PopoverHost for reliable click-outside detection.
 @MainActor
 final class ClickOutsideCoordinator {
-    private var localEventMonitor: Any?
-    private var globalEventMonitor: Any?
-    private var appDeactivateObserver: NSObjectProtocol?
+    private nonisolated(unsafe) var localEventMonitor: Any?
+    private nonisolated(unsafe) var globalEventMonitor: Any?
+    private nonisolated(unsafe) var appDeactivateObserver: NSObjectProtocol?
 
     /// Installs monitors to detect clicks outside the specified frame.
     /// - Parameters:
@@ -67,8 +67,10 @@ final class ClickOutsideCoordinator {
         }
     }
 
-    isolated deinit {
-        removeMonitors()
+    deinit {
+        if let monitor = localEventMonitor { NSEvent.removeMonitor(monitor) }
+        if let monitor = globalEventMonitor { NSEvent.removeMonitor(monitor) }
+        if let observer = appDeactivateObserver { NotificationCenter.default.removeObserver(observer) }
     }
 }
 

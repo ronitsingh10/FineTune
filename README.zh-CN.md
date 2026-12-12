@@ -117,7 +117,8 @@ open FineTune.xcodeproj
 
 ## 系统要求
 
-- macOS 15.0 (Sequoia) 或更高版本
+- 已发布的下载版本：macOS 15.0 (Sequoia) 或更高版本。
+- macOS 14.5 (Sonoma)：[从源码构建](CONTRIBUTING.md#building-from-source)。
 - 音频采集权限（首次启动时弹出请求）
 
 ## 支持作者
