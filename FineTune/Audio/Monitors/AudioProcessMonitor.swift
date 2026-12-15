@@ -226,6 +226,8 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 let parentPID = resolvedApp?.processIdentifier ?? pid
                 let isHelper = parentPID != pid
 
+                if let owner = ProcessOwner.lookup(pid: parentPID), owner.isOtherLoginAccount() { continue }
+
                 // Use resolved app's info, fall back to Core Audio bundle ID
                 let name = resolvedApp?.localizedName
                     ?? objectID.readProcessBundleID()?.components(separatedBy: ".").last
