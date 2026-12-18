@@ -8,6 +8,7 @@ import UserNotifications
 @MainActor
 final class AudioEngine {
     let processMonitor: any AudioProcessMonitoring
+    let systemAudioCaptureMonitor: any SystemAudioCaptureMonitoring
     let deviceMonitor: any AudioDeviceProviding
     let bluetoothDeviceMonitor: BluetoothDeviceMonitor
     let deviceVolumeMonitor: any DeviceVolumeProviding
@@ -177,6 +178,7 @@ final class AudioEngine {
         autoEQProfileManager: AutoEQProfileManager,
         deviceProvider: (any AudioDeviceProviding)? = nil,
         processMonitor: (any AudioProcessMonitoring)? = nil,
+        systemAudioCaptureMonitor: (any SystemAudioCaptureMonitoring)? = nil,
         deviceVolumeMonitor: (any DeviceVolumeProviding)? = nil,
         tapFactory: (@MainActor (AudioApp, [String], String?) throws -> any ProcessTapControlling)? = nil,
         isAlive: ((AudioDeviceID) -> Bool)? = nil,
@@ -202,6 +204,7 @@ final class AudioEngine {
             self.deviceMonitor = monitor
         }
         self.processMonitor = processMonitor ?? AudioProcessMonitor()
+        self.systemAudioCaptureMonitor = systemAudioCaptureMonitor ?? SystemAudioCaptureMonitor()
         self.bluetoothDeviceMonitor = BluetoothDeviceMonitor()
 
         #if !APP_STORE
@@ -265,6 +268,7 @@ final class AudioEngine {
                 if self.permission.status == .authorized {
                     self.processMonitor.start()
                 }
+                self.systemAudioCaptureMonitor.start()
                 self.deviceMonitor.start()
                 self.bluetoothDeviceMonitor.start()
 
@@ -352,6 +356,10 @@ final class AudioEngine {
         processMonitor.onAppsChanged = { [weak self] apps in
             self?.applyPersistedSettings()
             self?.scheduleStaleCleanup()
+        }
+
+        systemAudioCaptureMonitor.onCaptureStateChanged = { [weak self] _ in
+            self?.reconcileScreenCapturePassthrough()
         }
 
         // Priority order closures — only for concrete AudioDeviceMonitor
@@ -475,6 +483,36 @@ final class AudioEngine {
         appliedPIDs.remove(app.id)
     }
 
+    // MARK: - Screen Capture Passthrough
+
+    /// True while taps are released because another app is recording system audio for a
+    /// screen share or screen recording.
+    var isPassingThroughForScreenCapture: Bool {
+        systemAudioCaptureMonitor.isCapturing && settingsManager.appSettings.pauseDuringScreenCapture
+    }
+
+    /// Releases every tap while system audio is being screen-captured, and re-taps when it stops.
+    ///
+    /// ScreenCaptureKit records each app's audio before the tap mutes it, and also records
+    /// FineTune's own playback of that audio, so anyone watching or recording hears every
+    /// tapped app twice (#118, #292). With the taps released, apps play straight to the
+    /// device and are captured once. Volume, EQ and routing are kept, and re-applied when
+    /// the capture ends.
+    func reconcileScreenCapturePassthrough() {
+        if isPassingThroughForScreenCapture {
+            guard !taps.isEmpty else { return }
+            logger.info("Screen capture is recording system audio; releasing \(self.taps.count) tap(s)")
+            for tap in taps.values {
+                tap.invalidate()
+            }
+            taps.removeAll()
+            // Routing and follows-default state are kept, so apps re-tap onto the same devices.
+            appliedPIDs.removeAll()
+        } else {
+            applyPersistedSettings()
+        }
+    }
+
     /// Unhide an app by its persistence identifier.
     /// Immediately creates a tap if the app is currently running.
     func unignoreApp(_ identifier: String) {
@@ -569,6 +607,7 @@ final class AudioEngine {
         if permission.status == .authorized {
             processMonitor.start()
         }
+        systemAudioCaptureMonitor.start()
         deviceMonitor.start()
         applyPersistedSettings()
         if permission.status == .authorized {
@@ -586,6 +625,7 @@ final class AudioEngine {
     func stop() {
         stopHealthMonitor()
         processMonitor.stop()
+        systemAudioCaptureMonitor.stop()
         deviceMonitor.stop()
         for tap in taps.values {
             tap.invalidate()
@@ -1053,6 +1093,7 @@ final class AudioEngine {
         guard !deviceUIDs.isEmpty else { return }
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
+        guard !isPassingThroughForScreenCapture else { return }
 
         let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: deviceUIDs, isFollowsDefault: followsDefault.contains(app.id))
         do {
@@ -1214,6 +1255,7 @@ final class AudioEngine {
     private func ensureTapExists(for app: AudioApp, deviceUID: String) {
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
+        guard !isPassingThroughForScreenCapture else { return }
 
         let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: [deviceUID], isFollowsDefault: followsDefault.contains(app.id))
         do {

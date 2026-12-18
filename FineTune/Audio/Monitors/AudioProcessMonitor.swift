@@ -44,6 +44,7 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
         "com.apple.CoreSpeech",
         "com.apple.VoiceControl",
         "com.apple.voicecontrol",
+        "com.apple.replayd",  // ScreenCaptureKit audio capture service (input only)
     ]
 
     /// Process names for system daemons (fallback when bundle ID is nil or different format)

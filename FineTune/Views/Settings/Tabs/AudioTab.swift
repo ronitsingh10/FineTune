@@ -40,6 +40,9 @@ struct AudioTab: View {
                 audioEngine.handleInputLockEnabled()
             }
         }
+        .onChange(of: settings.appSettings.pauseDuringScreenCapture) { _, _ in
+            audioEngine.reconcileScreenCapturePassthrough()
+        }
         .onChange(of: settings.appSettings.loudnessCompensationEnabled) { _, newValue in
             audioEngine.setLoudnessCompensationEnabled(newValue)
         }
@@ -68,6 +71,16 @@ struct AudioTab: View {
                 description: "Boost low frequencies at low volume"
             ) {
                 Toggle("", isOn: unifiedLoudnessToggleBinding)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .labelsHidden()
+            }
+            SettingsRowDivider()
+            SettingsRow(
+                "Pause During Screen Capture",
+                description: "Avoid doubled audio in screen shares and recordings"
+            ) {
+                Toggle("", isOn: $settings.appSettings.pauseDuringScreenCapture)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
