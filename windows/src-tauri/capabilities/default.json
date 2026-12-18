@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for FineTune Windows popup, settings, and HUD windows",
+  "windows": ["main", "settings", "hud"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-ignore-cursor-events",
+    "autostart:default",
+    "deep-link:default",
+    "global-shortcut:default",
+    "notification:default"
+  ]
+}
