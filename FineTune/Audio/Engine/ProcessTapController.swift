@@ -525,12 +525,26 @@ final class ProcessTapController: ProcessTapControlling {
         logger.info("EQ processing is stereo-only and will be bypassed for tap format with \(asbd.mChannelsPerFrame) channels.")
     }
 
-    /// Creates a process tap, preferring a device-stream tap to preserve multichannel routing.
+    /// Whether to tap the app on one stream of its output device instead of a stereo mixdown.
+    /// Stream-specific taps exist to map multichannel interfaces correctly, but on a Bluetooth
+    /// output they crackle constantly (#363): with sub-tap drift compensation off the tap delivers
+    /// gapped buffers (~1/3 of IO cycles start silent), and with it on the HAL inserts/deletes
+    /// samples. A stereo mixdown tap on the same aggregate plays clean. Bluetooth outputs are
+    /// stereo, so the mixdown loses nothing there.
+    nonisolated static func shouldUseStreamSpecificTap(sourceIsBluetooth: Bool) -> Bool {
+        !sourceIsBluetooth
+    }
+
+    /// Creates a process tap, preferring a device-stream tap to preserve multichannel routing
+    /// (except on Bluetooth, see `shouldUseStreamSpecificTap`).
     /// Falls back to stereo mixdown if stream-specific tap creation fails.
     private func createProcessTap(preferredDeviceUID: String?) throws -> (description: CATapDescription, tapID: AudioObjectID) {
         var lastError: OSStatus = noErr
 
-        if let deviceUID = preferredDeviceUID {
+        let sourceIsBluetooth = preferredDeviceUID.flatMap { audioDeviceID(for: $0) }?.isBluetoothDevice() ?? false
+        if let deviceUID = preferredDeviceUID, !Self.shouldUseStreamSpecificTap(sourceIsBluetooth: sourceIsBluetooth) {
+            logger.info("Bluetooth tap source \(deviceUID, privacy: .public): using stereo mixdown tap")
+        } else if let deviceUID = preferredDeviceUID {
             if let outputStream = outputStreamIndex(for: deviceUID) {
                 let streamTap = CATapDescription(processes: app.processObjectIDs, deviceUID: deviceUID, stream: outputStream)
                 streamTap.uuid = UUID()
@@ -569,7 +583,7 @@ final class ProcessTapController: ProcessTapControlling {
             )
         }
 
-        if preferredDeviceUID != nil {
+        if preferredDeviceUID != nil && !sourceIsBluetooth {
             logger.info("Using stereo mixdown tap fallback")
         }
         maybeLogEQBypass(for: mixdownTapID)
