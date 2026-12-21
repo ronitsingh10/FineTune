@@ -48,6 +48,7 @@ struct FineTuneApp: App {
     @State private var feedbackPlayer: VolumeFeedbackPlayer
     @State private var iconCoordinator: MenuBarIconCoordinator
     @State private var menuBarPopupController: MenuBarPopupController
+    @State private var menuBarScrollVolume: MenuBarScrollVolumeController
     @State private var shortcutsRegistry: ShortcutsRegistry
     @State private var resolver: TargetAppResolver
     @StateObject private var updateManager = UpdateManager()
@@ -207,6 +208,18 @@ struct FineTuneApp: App {
         // to a SwiftUI `.task` on the popup content so the FluidMenuBarExtra
         // status item has been materialized before any hotkey can fire.
         let popupController = MenuBarPopupController()
+
+        // Scroll over the menu bar icon to change the default output volume.
+        let scrollVolume = MenuBarScrollVolumeController(
+            audioEngine: engine,
+            hudController: hud,
+            statusItemProvider: { [weak popupController] in popupController?.findStatusItem() },
+            volumeWriter: { [weak hud] fraction in hud?.volumeWriter?(fraction) }
+        )
+        scrollVolume.iconCoordinator = coordinator
+        scrollVolume.start()
+        _menuBarScrollVolume = State(initialValue: scrollVolume)
+
         let resolver = TargetAppResolver(
             ownBundleID: Bundle.main.bundleIdentifier ?? "com.finetuneapp.FineTune"
         )
@@ -248,8 +261,9 @@ struct FineTuneApp: App {
             forName: NSApplication.willTerminateNotification,
             object: nil,
             queue: .main
-        ) { [settings, monitor, accessibilityService, hud, coordinator] _ in
+        ) { [settings, monitor, accessibilityService, hud, coordinator, scrollVolume] _ in
             MainActor.assumeIsolated {
+                scrollVolume.stop()
                 coordinator.stop()
                 monitor.stop()
                 accessibilityService.stop()
