@@ -17,11 +17,10 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "AudioProcessMonitor")
 
-    /// Bundle ID prefixes for system daemons that should be filtered from the apps list
+    /// Lowercase bundle ID prefixes for system daemons that should be filtered from the apps list
     /// These produce system audio (Siri, alerts, notifications) and shouldn't appear as user apps
     private static let systemDaemonPrefixes: [String] = [
         "com.apple.siri",
-        "com.apple.Siri",
         "com.apple.assistant",
         "com.apple.audio",
         "com.apple.coreaudio",
@@ -30,19 +29,13 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
         "com.apple.hearingd",
         "com.apple.voicebankingd",
         "com.apple.systemsound",
-        "com.apple.FrontBoardServices",
         "com.apple.frontboard",
         "com.apple.springboard",
         "com.apple.notificationcenter",
-        "com.apple.NotificationCenter",
-        "com.apple.UserNotifications",
         "com.apple.usernotifications",
-        "com.apple.SpeechRecognitionCore",
         "com.apple.speech",
         "com.apple.dictation",
         "com.apple.corespeech",
-        "com.apple.CoreSpeech",
-        "com.apple.VoiceControl",
         "com.apple.voicecontrol",
     ]
 
@@ -58,21 +51,15 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
     ]
 
     /// Returns true if the bundle ID or process name indicates a system daemon that should be filtered
-    private func isSystemDaemon(bundleID: String?, name: String) -> Bool {
-        // Check bundle ID prefixes
-        if let bundleID {
-            if Self.systemDaemonPrefixes.contains(where: { bundleID.hasPrefix($0) }) {
-                return true
-            }
+    static func isSystemDaemon(bundleID: String?, name: String) -> Bool {
+        if let lowercaseID = bundleID?.lowercased(),
+           systemDaemonPrefixes.contains(where: { lowercaseID.hasPrefix($0) }) {
+            return true
         }
 
         // Check process name (handles nil bundleID and format variations)
         let lowercaseName = name.lowercased()
-        if Self.systemDaemonNames.contains(where: { lowercaseName.hasPrefix($0) }) {
-            return true
-        }
-
-        return false
+        return systemDaemonNames.contains(where: { lowercaseName.hasPrefix($0) })
     }
 
     // Property listeners
@@ -236,7 +223,7 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 let bundleID = resolvedApp?.bundleIdentifier ?? objectID.readProcessBundleID()
 
                 // Skip system daemons (siri, coreaudio, etc.) - they shouldn't appear in the apps list
-                if isSystemDaemon(bundleID: bundleID, name: name) { continue }
+                if Self.isSystemDaemon(bundleID: bundleID, name: name) { continue }
 
                 // Merge helper process objectIDs into parent app entry
                 if let existing = appsByPID[parentPID] {
