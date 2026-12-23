@@ -15,6 +15,9 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
     private(set) var activeApps: [AudioApp] = []
     var onAppsChanged: (([AudioApp]) -> Void)?
 
+    /// Kept current by the per-process listeners, with `recheckRunningStates()` as a safety net.
+    private var runningStates = ProcessRunningStates()
+
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "AudioProcessMonitor")
 
     /// Bundle ID prefixes for system daemons that should be filtered from the apps list
@@ -196,9 +199,23 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 // Lower intervals waste CPU at idle (#176).
                 try? await Task.sleep(for: .seconds(10))
                 guard !Task.isCancelled, let self else { return }
+                await self.recheckRunningStates()
+                guard !Task.isCancelled else { return }
                 self.refresh()
             }
         }
+    }
+
+    /// Re-reads every running state in case a notification was missed. Off the main thread:
+    /// the reads add up to hundreds of milliseconds, which would stall the volume keys.
+    private func recheckRunningStates() async {
+        let objectIDs = monitoredProcesses
+        let startRevision = runningStates.revision
+        let running = await Task.detached(priority: .utility) {
+            objectIDs.filter { $0.readProcessIsRunning() }
+        }.value
+        guard running != runningStates.running else { return }
+        runningStates.apply(running: running, ifStillAt: startRevision)
     }
 
     private func refresh() {
@@ -211,11 +228,14 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
             )
             let myPID = ProcessInfo.processInfo.processIdentifier
 
+            // First, so new processes have a running state below
+            updateProcessListeners(for: processIDs)
+
             var appsByPID: [pid_t: AudioApp] = [:]
 
             for objectID in processIDs {
                 guard let pid = try? objectID.readProcessPID(), pid != myPID else { continue }
-                guard objectID.readProcessIsRunning() else { continue }
+                guard runningStates.isRunning(anyOf: [objectID]) else { continue }
 
                 // Try to find the parent app (for helper processes like Safari Graphics and Media)
                 let directApp = runningAppsByPID[pid]
@@ -265,9 +285,6 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 }
             }
 
-            // Update per-process listeners
-            updateProcessListeners(for: processIDs)
-
             let sorted = appsByPID.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 
             // Only fire callback if the app list actually changed (avoids churn from periodic refresh)
@@ -311,7 +328,9 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
 
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             Task { @MainActor [weak self] in
-                self?.refresh()
+                guard let self, self.monitoredProcesses.contains(objectID) else { return }
+                self.runningStates.record(objectID, isRunning: objectID.readProcessIsRunning())
+                self.refresh()
             }
         }
 
@@ -322,9 +341,14 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
         } else {
             logger.warning("Failed to add isRunning listener for \(objectID): \(status)")
         }
+
+        // Read after subscribing, so a change in between can't be missed.
+        runningStates.record(objectID, isRunning: objectID.readProcessIsRunning())
     }
 
     private func removeProcessListener(for objectID: AudioObjectID) {
+        // Core Audio reuses object IDs, so a gone process must not leave its state behind.
+        runningStates.record(objectID, isRunning: false)
         guard let block = processListenerBlocks.removeValue(forKey: objectID) else { return }
 
         var address = AudioObjectPropertyAddress(
