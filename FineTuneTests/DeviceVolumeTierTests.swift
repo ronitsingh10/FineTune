@@ -189,12 +189,22 @@ final class MockDeviceVolumeProviding: DeviceVolumeProviding {
     @discardableResult
     func setDefaultInputDevice(_ deviceID: AudioDeviceID) -> Bool { true }
 
+    /// Production answers this with a Core Audio round-trip, so callers must not loop over it.
+    private(set) var outputVolumeBackendCallCount = 0
+
     func outputVolumeBackend(for deviceID: AudioDeviceID) -> VolumeControlTier {
+        outputVolumeBackendCallCount += 1
         if let uid = deviceMonitor.device(for: deviceID)?.uid,
            let override = overridesByUID[uid] {
             return override
         }
         return autoDetectedTiersByID[deviceID] ?? defaultTier
+    }
+
+    func outputProcessingGain(for deviceID: AudioDeviceID) -> Float {
+        guard outputVolumeBackend(for: deviceID) == .software else { return 1.0 }
+        if muteStates[deviceID] ?? false { return 0 }
+        return volumes[deviceID] ?? 1.0
     }
 
     var applyTierOverrideChangeCalls: [AudioDeviceID] = []
