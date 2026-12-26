@@ -11,6 +11,50 @@ private let logger = Logger(subsystem: "com.finetuneapp.FineTune", category: "Ap
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     var audioEngine: AudioEngine?
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard let mixer = sender.windows.first(where: {
+            $0 is NSPanel && $0.level == .statusBar && $0.title == "FineTune"
+        }) else { return true }
+
+        // FluidMenuBarExtra reanchors the panel to the hidden icon when its content resizes.
+        let center = NotificationCenter.default
+        let events = [
+            NSWindow.didMoveNotification,
+            NSWindow.didResizeNotification,
+            NSWindow.didResignKeyNotification,
+        ]
+        for name in events {
+            center.removeObserver(self, name: name, object: mixer)
+            center.addObserver(self, selector: #selector(mixerChanged(_:)), name: name, object: mixer)
+        }
+        positionMixer(mixer)
+        mixer.makeKeyAndOrderFront(nil)
+        return false
+    }
+
+    @objc private func mixerChanged(_ notification: Notification) {
+        guard let mixer = notification.object as? NSPanel else { return }
+        if notification.name == NSWindow.didResignKeyNotification {
+            NotificationCenter.default.removeObserver(self, name: nil, object: mixer)
+            return
+        }
+        guard mixer.isVisible,
+              !NSScreen.screens.contains(where: { $0.visibleFrame.contains(mixer.frame) })
+        else { return }
+        positionMixer(mixer)
+    }
+
+    private func positionMixer(_ mixer: NSWindow) {
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
+        guard let screen else { return }
+        let bounds = screen.visibleFrame
+        let x = max(bounds.minX, min(pointer.x - mixer.frame.width / 2, bounds.maxX - mixer.frame.width))
+        let topLeft = NSPoint(x: x.rounded(), y: bounds.maxY)
+        guard mixer.frame.minX != topLeft.x || mixer.frame.maxY != topLeft.y else { return }
+        mixer.setFrameTopLeftPoint(topLeft)
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let audioEngine = audioEngine else {
             return
