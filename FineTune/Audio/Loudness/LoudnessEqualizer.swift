@@ -20,7 +20,8 @@ final class LoudnessEqualizer: @unchecked Sendable {
     // MARK: - Private state (exclusively RT-thread owned after init)
 
     private let settings: LoudnessEqualizerSettings
-    private let kFilter: KWeightingFilter
+    private let leftKFilter: KWeightingFilter
+    private let rightKFilter: KWeightingFilter
     private let detector: LoudnessDetector
     private let gainComputer: GainComputer
     private let gainSmoother: GainSmoother
@@ -30,7 +31,8 @@ final class LoudnessEqualizer: @unchecked Sendable {
 
     init(settings: LoudnessEqualizerSettings, sampleRate: Float) {
         self.settings = settings
-        self.kFilter = KWeightingFilter(sampleRate: sampleRate)
+        self.leftKFilter = KWeightingFilter(sampleRate: sampleRate)
+        self.rightKFilter = KWeightingFilter(sampleRate: sampleRate)
         self.detector = LoudnessDetector(settings: settings, sampleRate: sampleRate)
         self.gainComputer = GainComputer(settings: settings)
         self.gainSmoother = GainSmoother(settings: settings, sampleRate: sampleRate)
@@ -73,10 +75,12 @@ final class LoudnessEqualizer: @unchecked Sendable {
         if channelCount == 2 {
             for frame in 0..<frameCount {
                 let base = frame * 2
-                let mono = (input[base] + input[base + 1]) * 0.5
-                let weighted = kFilter.processSample(mono)
+                // Average channel power so opposite polarities cannot cancel in the detector.
+                let left = leftKFilter.processSample(input[base])
+                let right = rightKFilter.processSample(input[base + 1])
+                let power = (left * left + right * right) * 0.5
 
-                if let newLevel = detector.ingest(weightedSample: weighted) {
+                if let newLevel = detector.ingest(weightedPower: power) {
                     let desiredGain = gainComputer.desiredGainDb(forLevelDb: newLevel)
                     let smoothedGain = gainSmoother.process(targetGainDb: desiredGain)
                     linearGain = LoudnessEqualizerMath.dbToLinear(smoothedGain)
@@ -101,7 +105,7 @@ final class LoudnessEqualizer: @unchecked Sendable {
             mono *= inverseChannelCount
 
             // --- K-weighting ---
-            let weighted = kFilter.processSample(mono)
+            let weighted = leftKFilter.processSample(mono)
 
             // --- Detector ---
             if let newLevel = detector.ingest(weightedSample: weighted) {
