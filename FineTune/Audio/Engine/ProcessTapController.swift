@@ -153,11 +153,18 @@ final class ProcessTapController: ProcessTapControlling {
 
     /// Guard against re-entrant crossfade (ORCH-001)
     private var isSwitching = false
+    private var destructiveSwitchesInFlight = 0
     /// Cancellable crossfade task — cancelled when a new switch starts
     private var crossfadeTask: Task<Void, Error>?
     private var didLogEQBypassForMultichannel = false
 
     // MARK: - Public Properties
+
+    var hasStableBluetoothOutput: Bool {
+        guard activated, !isSwitching, crossfadeTask == nil, destructiveSwitchesInFlight == 0,
+              currentDeviceUIDs.count == 1, let uid = currentDeviceUID else { return false }
+        return deviceMonitor?.device(for: uid)?.id.isBluetoothDevice() == true
+    }
 
     var audioLevel: Float { crossfadeState.isActive ? max(_peakLevel, _secondaryPeakLevel) : _peakLevel }
 
@@ -1136,6 +1143,9 @@ final class ProcessTapController: ProcessTapControlling {
     /// - Parameter sourceAlreadySilent: If true (e.g. source device disconnected), skips the
     ///   pre-switch silence wait and uses a shorter post-switch settle time.
     private func performDestructiveDeviceSwitch(to primaryDeviceUID: String, allDeviceUIDs: [String]? = nil, sourceAlreadySilent: Bool = false) async throws {
+        destructiveSwitchesInFlight += 1
+        defer { destructiveSwitchesInFlight -= 1 }
+
         let deviceUIDs = allDeviceUIDs ?? [primaryDeviceUID]
         let originalVolume = _volume
 

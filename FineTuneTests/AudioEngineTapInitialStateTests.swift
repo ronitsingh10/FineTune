@@ -58,6 +58,8 @@ final class RecordingProcessTapController: ProcessTapControlling {
     private(set) var currentDeviceUIDs: [String]
     var currentDeviceUID: String? { currentDeviceUIDs.first }
     var tapSourceDeviceUID: String? = nil
+    var hasStableBluetoothOutput = false
+    private(set) var gainAtActivation: Float?
 
     init(app: AudioApp, deviceUIDs: [String]) {
         self.app = app
@@ -65,6 +67,7 @@ final class RecordingProcessTapController: ProcessTapControlling {
     }
 
     func activate(initial: TapInitialState) throws {
+        gainAtActivation = volume
         events.append(.activate(TapInitialStateSnapshot(initial)))
     }
 
@@ -126,13 +129,15 @@ private struct Fixture {
     let deviceVolume: MockDeviceVolumeProviding
     let app: AudioApp
     let device: AudioDevice
+    let processMonitor: StubProcessMonitor
     let lastTap: () -> RecordingProcessTapController?
 }
 
 @MainActor
 private func makeFixture(
     supportsAutoEQ: Bool = true,
-    deviceVolume: Float = 0.75
+    deviceVolume: Float = 0.75,
+    bluetooth: Bool = false
 ) -> Fixture {
     let tempDir = FileManager.default.temporaryDirectory
         .appendingPathComponent(UUID().uuidString)
@@ -184,6 +189,8 @@ private func makeFixture(
             box.last = tap
             return tap
         },
+        isBluetooth: { bluetooth && $0 == device.id },
+        isAlive: { _ in true },
         startMonitorsAutomatically: false
     )
 
@@ -194,6 +201,7 @@ private func makeFixture(
         deviceVolume: mockVolume,
         app: app,
         device: device,
+        processMonitor: processMonitor,
         lastTap: { box.last }
     )
 }
@@ -511,5 +519,208 @@ struct RecordingProcessTapControllerContractTests {
         } else {
             Issue.record("activate() did not record an .activate event")
         }
+    }
+}
+
+@MainActor
+@Suite("AudioEngine — idle Bluetooth handoff")
+struct BluetoothHandoffTests {
+    private func startPlayback(_ fix: Fixture) throws -> RecordingProcessTapController {
+        fix.deviceVolume.defaultDeviceID = fix.device.id
+        fix.deviceVolume.defaultDeviceUID = fix.device.uid
+        fix.engine.applyPersistedSettings()
+        let tap = try #require(fix.lastTap())
+        tap.hasStableBluetoothOutput = true
+        return tap
+    }
+
+    private func setPlaying(_ playing: Bool, _ fix: Fixture) {
+        fix.processMonitor.activeApps = playing ? [fix.app] : []
+        fix.processMonitor.onAppsChanged?(fix.processMonitor.activeApps)
+    }
+
+    @Test("Release the idle Bluetooth output promptly, then recreate the tap on resume")
+    func releasesAndResumes() async throws {
+        let fix = makeFixture()
+        defer { fix.engine.stop() }
+        let tap = try startPlayback(fix)
+        setPlaying(false, fix)
+        try await Task.sleep(for: .seconds(2))
+        #expect(tap.events.contains(.invalidate))
+        setPlaying(true, fix)
+        #expect(fix.lastTap() !== tap)
+    }
+
+    @Test("A quick resume keeps the existing tap until playback stops again")
+    func quickResume() async throws {
+        let fix = makeFixture()
+        defer { fix.engine.stop() }
+        let tap = try startPlayback(fix)
+        setPlaying(false, fix)
+        try await Task.sleep(for: .milliseconds(600))
+        setPlaying(true, fix)
+        try await Task.sleep(for: .seconds(1))
+        #expect(fix.lastTap() === tap)
+        #expect(!tap.events.contains(.invalidate))
+        setPlaying(false, fix)
+        try await Task.sleep(for: .seconds(2))
+        #expect(tap.events.contains(.invalidate))
+    }
+
+    enum ProtectedRoute: CaseIterable {
+        case wired, software, explicit, multiple, switchedDefault, transitioning
+    }
+
+    @Test("Keep the normal grace outside stable native Bluetooth playback",
+          arguments: ProtectedRoute.allCases)
+    func preservesNormalGrace(_ route: ProtectedRoute) async throws {
+        let fix = makeFixture()
+        defer { fix.engine.stop() }
+        let identifier = fix.app.persistenceIdentifier
+        switch route {
+        case .software:
+            fix.deviceVolume.defaultTier = .software
+        case .explicit:
+            fix.settings.setDeviceRouting(for: identifier, deviceUID: fix.device.uid)
+        case .multiple:
+            fix.settings.setDeviceSelectionMode(for: identifier, to: .multi)
+            fix.settings.setSelectedDeviceUIDs(for: identifier, to: [fix.device.uid])
+        default:
+            break
+        }
+        let tap = try startPlayback(fix)
+        if route == .wired { tap.hasStableBluetoothOutput = false }
+        setPlaying(false, fix)
+        try await Task.sleep(for: .milliseconds(650))
+        if route == .switchedDefault { fix.deviceVolume.defaultDeviceUID = "another-device" }
+        if route == .transitioning { tap.hasStableBluetoothOutput = false }
+        try await Task.sleep(for: .milliseconds(1350))
+        #expect(!tap.events.contains(.invalidate))
+        setPlaying(true, fix)
+        #expect(fix.lastTap() === tap)
+    }
+}
+
+@MainActor
+@Suite("AudioEngine — native Bluetooth playback")
+struct NativeBluetoothPlaybackTests {
+    private func fixture() -> Fixture {
+        let fix = makeFixture(bluetooth: true)
+        fix.deviceVolume.defaultDeviceID = fix.device.id
+        fix.deviceVolume.defaultDeviceUID = fix.device.uid
+        return fix
+    }
+
+    @Test("A player can keep rendering after pause without FineTune owning the output")
+    func nativeUntilNeeded() throws {
+        let fix = fixture()
+        defer { fix.engine.stop() }
+        fix.engine.applyPersistedSettings()
+        #expect(fix.lastTap() == nil)
+        #expect(fix.engine.getDeviceUID(for: fix.app) == fix.device.uid)
+        #expect(fix.engine.isFollowingDefault(for: fix.app))
+        fix.deviceVolume.setVolume(for: fix.device.id, to: 0.25)
+        fix.deviceVolume.setMute(for: fix.device.id, to: true)
+        #expect(fix.lastTap() == nil)
+        fix.engine.setMetersVisible(true)
+        let meter = try #require(fix.lastTap())
+        meter.hasStableBluetoothOutput = true
+        fix.engine.setMetersVisible(false)
+        #expect(meter.events.contains(.invalidate))
+        fix.engine.setMute(for: fix.app, to: true)
+        let muted = try #require(fix.lastTap())
+        #expect(muted !== meter)
+        #expect(muted.isMuted)
+        muted.hasStableBluetoothOutput = true
+        fix.engine.setMetersVisible(false)
+        #expect(!muted.events.contains(.invalidate))
+    }
+
+    enum Processing: CaseIterable {
+        case volume, mute, boost, equalizer, correction, compensation, loudness, explicit, multiple, software
+    }
+
+    @Test("Saved processing and explicit routes always get a tap", arguments: Processing.allCases)
+    func persisted(_ kind: Processing) {
+        let fix = fixture()
+        defer { fix.engine.stop() }
+        let id = fix.app.persistenceIdentifier
+        switch kind {
+        case .volume: fix.settings.setVolume(for: id, to: 0.5)
+        case .mute: fix.settings.setMute(for: id, to: true)
+        case .boost: fix.settings.setBoost(for: id, to: .x2)
+        case .equalizer: fix.settings.setEQSettings(EQSettings(bandGains: [1]), for: id)
+        case .correction: fix.settings.setAutoEQSelection(for: fix.device.uid, to: AutoEQSelection(profileID: "test", isEnabled: true))
+        case .compensation: fix.settings.appSettings.loudnessCompensationEnabled = true
+        case .loudness: fix.settings.appSettings.loudnessEqualizationEnabled = true
+        case .explicit: fix.settings.setDeviceRouting(for: id, deviceUID: fix.device.uid)
+        case .multiple: fix.settings.setDeviceSelectionMode(for: id, to: .multi)
+        case .software: fix.deviceVolume.defaultTier = .software
+        }
+        fix.engine.applyPersistedSettings()
+        #expect(fix.lastTap() != nil)
+    }
+
+    @Test("Use the latest browser audio helper when processing starts")
+    func replacedHelper() throws {
+        let fix = fixture()
+        defer { fix.engine.stop() }
+        fix.engine.applyPersistedSettings()
+        let app = AudioApp(id: fix.app.id, processObjectIDs: [42], name: fix.app.name,
+                           icon: fix.app.icon, bundleID: fix.app.bundleID, isHelperBacked: true)
+        fix.processMonitor.activeApps = [app]
+        fix.processMonitor.onAppsChanged?([app])
+        fix.engine.setMetersVisible(true)
+        let tap = try #require(fix.lastTap())
+        #expect(tap.app.processObjectIDs == [42])
+    }
+
+    @Test("A control change starts processing immediately", arguments: Processing.allCases)
+    func controls(_ kind: Processing) throws {
+        let fix = fixture()
+        defer { fix.engine.stop() }
+        fix.engine.applyPersistedSettings()
+        #expect(fix.lastTap() == nil)
+        switch kind {
+        case .volume: fix.engine.setVolume(for: fix.app, to: 0.5)
+        case .mute: fix.engine.setMute(for: fix.app, to: true)
+        case .boost: fix.engine.setBoost(for: fix.app, to: .x2)
+        case .equalizer: fix.engine.setEQSettings(EQSettings(bandGains: [1]), for: fix.app)
+        case .correction: fix.engine.setAutoEQProfile(for: fix.device.uid, profileID: "test")
+        case .compensation: fix.engine.setLoudnessCompensationEnabled(true)
+        case .loudness: fix.engine.setLoudnessEqualizationEnabled(true)
+        case .explicit: fix.engine.setDevice(for: fix.app, deviceUID: fix.device.uid)
+        case .multiple: fix.engine.setDeviceSelectionMode(for: fix.app, to: .multi)
+        case .software:
+            fix.deviceVolume.defaultTier = .software
+            fix.deviceVolume.setVolume(for: fix.device.id, to: 0.25)
+        }
+        let tap = try #require(fix.lastTap())
+        if kind == .volume { #expect(tap.volume == 0.5) }
+        if kind == .boost { #expect(tap.volume == 2) }
+        if kind == .mute { #expect(tap.isMuted) }
+    }
+
+    @Test("Return to USB during process disappearance seeds gain before starting the tap",
+          arguments: [true, false])
+    func fallback(muted: Bool) throws {
+        let fix = fixture()
+        defer { fix.engine.stop() }
+        fix.engine.applyPersistedSettings()
+        #expect(fix.lastTap() == nil)
+        let desk = AudioDevice(id: 100, uid: "usb", name: "Desk", icon: nil, supportsAutoEQ: false)
+        fix.deviceMonitor.addOutputDevice(desk)
+        fix.deviceVolume.autoDetectedTiersByID[desk.id] = .software
+        fix.deviceVolume.volumes[desk.id] = 0.12
+        fix.deviceVolume.muteStates[desk.id] = muted
+        fix.processMonitor.activeApps = []
+        fix.processMonitor.onAppsChanged?([])
+        fix.deviceVolume.defaultDeviceUID = desk.uid
+        fix.deviceVolume.defaultDeviceID = desk.id
+        fix.deviceVolume.onDefaultDeviceChanged?(desk.uid)
+        let tap = try #require(fix.lastTap())
+        #expect(tap.currentDeviceUID == desk.uid)
+        #expect(tap.gainAtActivation == (muted ? 0 : 0.12))
+        #expect(fix.engine.getDeviceUID(for: fix.app) == desk.uid)
     }
 }

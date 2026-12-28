@@ -206,6 +206,7 @@ struct MenuBarPopupView: View {
             else { return }
             isPopupVisible = true
             popupVisibility.isVisible = true
+            audioEngine.setMetersVisible(true)
             audioEngine.bluetoothDeviceMonitor.refresh()
             syncNavOrder()
             hasKeyboardEngaged = false
@@ -219,6 +220,7 @@ struct MenuBarPopupView: View {
             else { return }
             isPopupVisible = false
             popupVisibility.isVisible = false
+            audioEngine.setMetersVisible(false)
             hasKeyboardEngaged = false
             selectedRow = nil
         }

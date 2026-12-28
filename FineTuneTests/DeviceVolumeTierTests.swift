@@ -177,6 +177,11 @@ final class MockDeviceVolumeProviding: DeviceVolumeProviding {
     /// Optional default when a device has neither an override nor an auto-detected tier.
     var defaultTier: VolumeControlTier = .hardware
 
+    func outputProcessingGain(for deviceID: AudioDeviceID) -> Float {
+        guard outputVolumeBackend(for: deviceID) == .software else { return 1 }
+        return muteStates[deviceID] == true ? 0 : volumes[deviceID] ?? 1
+    }
+
     let deviceMonitor: MockAudioDeviceMonitor
 
     init(deviceMonitor: MockAudioDeviceMonitor) {
