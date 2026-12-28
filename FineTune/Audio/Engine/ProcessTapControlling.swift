@@ -15,6 +15,7 @@ protocol ProcessTapControlling: AnyObject, Sendable {
     var audioLevel: Float { get }
     var currentDeviceUID: String? { get }
     var currentDeviceUIDs: [String] { get }
+    var hasStableBluetoothOutput: Bool { get }
 
     func activate(initial: TapInitialState) throws
     func invalidate()

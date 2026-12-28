@@ -585,6 +585,9 @@ final class AudioEngine {
 
     func stop() {
         stopHealthMonitor()
+        staleCleanupTask?.cancel()
+        for task in pendingCleanup.values { task.cancel() }
+        pendingCleanup.removeAll()
         processMonitor.stop()
         deviceMonitor.stop()
         for tap in taps.values {
@@ -1801,6 +1804,19 @@ final class AudioEngine {
         return outputUIDs.contains(defaultUID) ? defaultUID : nil
     }
 
+    // A retained output can keep Bluetooth playback active after the source stops,
+    // delaying automatic handoff. Keep the normal grace for other routes.
+    private func handoffOutput(for tap: any ProcessTapControlling) -> String? {
+        guard isFollowingDefault(for: tap.app),
+              settingsManager.isFollowingDefault(for: tap.app.persistenceIdentifier),
+              getDeviceSelectionMode(for: tap.app) == .single,
+              tap.hasStableBluetoothOutput,
+              let uid = tap.currentDeviceUID, uid == deviceVolumeMonitor.defaultDeviceUID,
+              let device = deviceMonitor.device(for: uid),
+              outputVolumeBackend(for: device.id) == .hardware else { return nil }
+        return uid
+    }
+
     private func cleanupStaleTaps() {
         let activePIDs = Set(apps.map { $0.id })
         let stalePIDs = Set(taps.keys).subtracting(activePIDs)
@@ -1834,28 +1850,34 @@ final class AudioEngine {
 
         // Schedule cleanup for newly stale PIDs (with grace period)
         for pid in stalePIDs {
-            guard pendingCleanup[pid] == nil else { continue }  // Already pending
+            guard pendingCleanup[pid] == nil, let tap = taps[pid] else { continue }
 
-            pendingCleanup[pid] = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(30))
-                guard !Task.isCancelled else { return }
+            let output = handoffOutput(for: tap)
+            pendingCleanup[pid] = Task { @MainActor [weak self, weak tap] in
+                let normalGrace = Duration.seconds(30)
+                let grace = output == nil ? normalGrace : .seconds(1)
+                try? await Task.sleep(for: grace)
+                guard !Task.isCancelled, let self else { return }
+                defer {
+                    // Cancellation already removed this task. A new pause may own the same PID.
+                    if !Task.isCancelled { self.pendingCleanup.removeValue(forKey: pid) }
+                }
+                guard let tap, self.taps[pid] === tap,
+                      !self.apps.contains(where: { $0.id == pid }) else { return }
 
-                // Double-check still stale
-                let currentPIDs = Set(self.apps.map { $0.id })
-                guard !currentPIDs.contains(pid) else {
-                    self.pendingCleanup.removeValue(forKey: pid)
-                    return
+                // A route change or crossfade during the short grace needs normal protection.
+                if let output, self.handoffOutput(for: tap) != output {
+                    try? await Task.sleep(for: normalGrace - grace)
+                    guard !Task.isCancelled, self.taps[pid] === tap,
+                          !self.apps.contains(where: { $0.id == pid }) else { return }
                 }
 
-                // Now safe to cleanup
-                if let tap = self.taps.removeValue(forKey: pid) {
-                    tap.invalidate()
-                    self.logger.debug("Cleaned up stale tap for PID \(pid)")
-                }
+                self.taps.removeValue(forKey: pid)
+                tap.invalidate()
+                self.logger.debug("Cleaned up stale tap for PID \(pid)")
                 self.appDeviceRouting.removeValue(forKey: pid)
                 self.followsDefault.remove(pid)
                 self.appliedPIDs.remove(pid)  // Allow re-initialization if app resumes
-                self.pendingCleanup.removeValue(forKey: pid)
             }
         }
 

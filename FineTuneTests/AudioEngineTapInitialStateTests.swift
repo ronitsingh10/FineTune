@@ -58,6 +58,7 @@ final class RecordingProcessTapController: ProcessTapControlling {
     private(set) var currentDeviceUIDs: [String]
     var currentDeviceUID: String? { currentDeviceUIDs.first }
     var tapSourceDeviceUID: String? = nil
+    var hasStableBluetoothOutput = false
 
     init(app: AudioApp, deviceUIDs: [String]) {
         self.app = app
@@ -126,6 +127,7 @@ private struct Fixture {
     let deviceVolume: MockDeviceVolumeProviding
     let app: AudioApp
     let device: AudioDevice
+    let processMonitor: StubProcessMonitor
     let lastTap: () -> RecordingProcessTapController?
 }
 
@@ -194,6 +196,7 @@ private func makeFixture(
         deviceVolume: mockVolume,
         app: app,
         device: device,
+        processMonitor: processMonitor,
         lastTap: { box.last }
     )
 }
@@ -511,5 +514,84 @@ struct RecordingProcessTapControllerContractTests {
         } else {
             Issue.record("activate() did not record an .activate event")
         }
+    }
+}
+
+@MainActor
+@Suite("AudioEngine — idle Bluetooth handoff")
+struct BluetoothHandoffTests {
+    private func startPlayback(_ fix: Fixture) throws -> RecordingProcessTapController {
+        fix.deviceVolume.defaultDeviceID = fix.device.id
+        fix.deviceVolume.defaultDeviceUID = fix.device.uid
+        fix.engine.applyPersistedSettings()
+        let tap = try #require(fix.lastTap())
+        tap.hasStableBluetoothOutput = true
+        return tap
+    }
+
+    private func setPlaying(_ playing: Bool, _ fix: Fixture) {
+        fix.processMonitor.activeApps = playing ? [fix.app] : []
+        fix.processMonitor.onAppsChanged?(fix.processMonitor.activeApps)
+    }
+
+    @Test("Release the idle Bluetooth output promptly, then recreate the tap on resume")
+    func releasesAndResumes() async throws {
+        let fix = makeFixture()
+        defer { fix.engine.stop() }
+        let tap = try startPlayback(fix)
+        setPlaying(false, fix)
+        try await Task.sleep(for: .seconds(2))
+        #expect(tap.events.contains(.invalidate))
+        setPlaying(true, fix)
+        #expect(fix.lastTap() !== tap)
+    }
+
+    @Test("A quick resume keeps the existing tap until playback stops again")
+    func quickResume() async throws {
+        let fix = makeFixture()
+        defer { fix.engine.stop() }
+        let tap = try startPlayback(fix)
+        setPlaying(false, fix)
+        try await Task.sleep(for: .milliseconds(600))
+        setPlaying(true, fix)
+        try await Task.sleep(for: .seconds(1))
+        #expect(fix.lastTap() === tap)
+        #expect(!tap.events.contains(.invalidate))
+        setPlaying(false, fix)
+        try await Task.sleep(for: .seconds(2))
+        #expect(tap.events.contains(.invalidate))
+    }
+
+    enum ProtectedRoute: CaseIterable {
+        case wired, software, explicit, multiple, switchedDefault, transitioning
+    }
+
+    @Test("Keep the normal grace outside stable native Bluetooth playback",
+          arguments: ProtectedRoute.allCases)
+    func preservesNormalGrace(_ route: ProtectedRoute) async throws {
+        let fix = makeFixture()
+        defer { fix.engine.stop() }
+        let identifier = fix.app.persistenceIdentifier
+        switch route {
+        case .software:
+            fix.deviceVolume.defaultTier = .software
+        case .explicit:
+            fix.settings.setDeviceRouting(for: identifier, deviceUID: fix.device.uid)
+        case .multiple:
+            fix.settings.setDeviceSelectionMode(for: identifier, to: .multi)
+            fix.settings.setSelectedDeviceUIDs(for: identifier, to: [fix.device.uid])
+        default:
+            break
+        }
+        let tap = try startPlayback(fix)
+        if route == .wired { tap.hasStableBluetoothOutput = false }
+        setPlaying(false, fix)
+        try await Task.sleep(for: .milliseconds(650))
+        if route == .switchedDefault { fix.deviceVolume.defaultDeviceUID = "another-device" }
+        if route == .transitioning { tap.hasStableBluetoothOutput = false }
+        try await Task.sleep(for: .milliseconds(1350))
+        #expect(!tap.events.contains(.invalidate))
+        setPlaying(true, fix)
+        #expect(fix.lastTap() === tap)
     }
 }
