@@ -27,6 +27,12 @@
             }
           }
         },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%1$@\" 연결이 끊겨 앱 %2$lld개를 %3$@(으)로 전환했습니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -55,6 +61,12 @@
             }
           }
         },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%1$@\"이(가) 다시 연결되어 앱 %2$lld개를 되돌렸습니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -68,6 +80,12 @@
     },
     "%@ correction profile": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 보정 프로필"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -78,6 +96,12 @@
     },
     "%@, muted": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, 음소거됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -94,6 +118,12 @@
             "value": "%1$@, muted, volume at %2$lld percent"
           }
         },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, 음소거됨, 음량 %2$lld퍼센트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -104,6 +134,12 @@
     },
     "%@, not controlled by FineTune": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, FineTune에서 제어하지 않음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -114,6 +150,12 @@
     },
     "%@, unmuted": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, 음소거 해제됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -128,6 +170,12 @@
           "stringUnit": {
             "state": "new",
             "value": "%1$@, volume %2$lld percent"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, 음량 %2$lld퍼센트"
           }
         },
         "zh-Hans": {
@@ -161,6 +209,12 @@
             }
           }
         },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 %1$lld개를 \"%2$@\"(으)로 전환했습니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -171,12 +225,6 @@
     },
     "%lld devices": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 台设备"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -194,11 +242,29 @@
               }
             }
           }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 %lld대"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 台设备"
+          }
         }
       }
     },
     "%lld ignored": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 무시됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -209,6 +275,12 @@
     },
     "%lld ignored · edit to manage": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 무시됨 · 편집에서 관리"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -219,12 +291,6 @@
     },
     "%lld results": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个结果"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -242,6 +308,18 @@
               }
             }
           }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결과 %lld개"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个结果"
+          }
         }
       }
     },
@@ -256,6 +334,12 @@
     },
     "About": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정보"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -266,6 +350,12 @@
     },
     "Access granted — volume keys now control FineTune.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한이 허용되었습니다. 이제 음량 키로 FineTune을 제어합니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -276,6 +366,12 @@
     },
     "Acoustic": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어쿠스틱"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -286,6 +382,12 @@
     },
     "Add to favorites": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기에 추가"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -296,6 +398,12 @@
     },
     "Alert Volume": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "경고음 음량"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -306,6 +414,12 @@
     },
     "App Mute": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 음소거"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -316,6 +430,12 @@
     },
     "App Volume Down": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 음량 낮추기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -326,6 +446,12 @@
     },
     "App Volume Up": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 음량 높이기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -336,6 +462,12 @@
     },
     "Apply this correction profile": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 보정 프로필 적용"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -346,6 +478,12 @@
     },
     "Apps": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -356,6 +494,12 @@
     },
     "Audio": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -366,6 +510,12 @@
     },
     "Audio capture access required": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오 녹음 권한 필요"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -376,6 +526,12 @@
     },
     "Audio Device Disconnected": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오 기기 연결 끊김"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -386,6 +542,12 @@
     },
     "Audio Device Reconnected": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오 기기 다시 연결됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -396,6 +558,12 @@
     },
     "Auto-detected volume control: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동 감지된 음량 제어 방식: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -406,6 +574,12 @@
     },
     "Auto: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -416,6 +590,12 @@
     },
     "AutoEQ correction": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoEQ 보정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -426,6 +606,12 @@
     },
     "Automatic updates": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동 업데이트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -436,6 +622,12 @@
     },
     "Bass Boost": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저음 강화"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -446,6 +638,12 @@
     },
     "Bass Cut": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저음 감소"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -456,6 +654,12 @@
     },
     "Boost low frequencies at low volume": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량이 작을 때 저음을 보강합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -466,6 +670,12 @@
     },
     "Built-in": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내장"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -476,6 +686,12 @@
     },
     "Cancel": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "취소"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -486,6 +702,12 @@
     },
     "Cancel renaming preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 이름 변경 취소"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -496,6 +718,12 @@
     },
     "Cancel saving preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 저장 취소"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -506,6 +734,12 @@
     },
     "Cannot hide the default device": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 기기는 숨길 수 없습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -516,6 +750,12 @@
     },
     "Change icon": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘 변경"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -526,6 +766,12 @@
     },
     "Check for new versions automatically": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 버전을 자동으로 확인합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -536,6 +782,12 @@
     },
     "Check Now": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 확인"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -546,6 +798,12 @@
     },
     "Classic": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클래식"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -556,6 +814,12 @@
     },
     "Classical": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클래식"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -566,6 +830,12 @@
     },
     "Clear all volumes, EQ, and device routings": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱별 음량, EQ, 출력 기기 설정을 모두 지웁니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -576,6 +846,12 @@
     },
     "Clear search": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색어 지우기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -586,6 +862,12 @@
     },
     "Close AutoEQ": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoEQ 닫기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -596,6 +878,12 @@
     },
     "Close device inspector": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 정보 닫기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -606,6 +894,12 @@
     },
     "Close Equalizer": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이퀄라이저 닫기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -616,6 +910,12 @@
     },
     "Coarse (12.5%)": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크게 (12.5%)"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -626,6 +926,12 @@
     },
     "Collapse device details": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 세부사항 접기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -636,6 +942,12 @@
     },
     "Comfortable": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보통"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -646,6 +958,12 @@
     },
     "Compact": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작게"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -656,6 +974,12 @@
     },
     "Computers & Displays": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컴퓨터 및 디스플레이"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -666,6 +990,12 @@
     },
     "Confirm rename": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름 변경 확인"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -676,6 +1006,12 @@
     },
     "Confirm rename preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 이름 변경 확인"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -686,6 +1022,12 @@
     },
     "Confirm save preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 저장 확인"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -696,6 +1038,12 @@
     },
     "Connect": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -706,6 +1054,12 @@
     },
     "Connection timed out": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 시간 초과"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -716,6 +1070,12 @@
     },
     "Connectors & Other": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "커넥터 및 기타"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -726,6 +1086,12 @@
     },
     "Copied": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복사됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -736,6 +1102,12 @@
     },
     "Copy device ID": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 ID 복사"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -746,6 +1118,12 @@
     },
     "Correction": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -756,6 +1134,12 @@
     },
     "Could not read profile — check file format": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필을 읽을 수 없습니다. 파일 형식을 확인하세요."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -766,6 +1150,12 @@
     },
     "Couldn't change sample rate. The device refused.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "샘플 레이트를 변경할 수 없습니다. 기기가 거부했습니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -776,6 +1166,12 @@
     },
     "Couldn't connect": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결할 수 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -786,6 +1182,12 @@
     },
     "Custom": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자 설정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -796,6 +1198,12 @@
     },
     "Dark": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다크"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -806,6 +1214,12 @@
     },
     "Data": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데이터"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -816,6 +1230,12 @@
     },
     "Deep": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "딥"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -826,6 +1246,12 @@
     },
     "Default": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -836,6 +1262,12 @@
     },
     "DEFAULT": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -846,6 +1278,12 @@
     },
     "Default Audio Device Changed": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 오디오 기기 변경됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -856,6 +1294,12 @@
     },
     "Default device": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -866,6 +1310,12 @@
     },
     "Default Volume": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 음량"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -876,6 +1326,12 @@
     },
     "Delete preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 삭제"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -886,6 +1342,12 @@
     },
     "Delete preset %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 프리셋 삭제"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -896,6 +1358,12 @@
     },
     "Device": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -906,6 +1374,12 @@
     },
     "Device Disconnect Alerts": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 연결 끊김 알림"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -916,6 +1390,12 @@
     },
     "Device ID": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 ID"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -926,6 +1406,12 @@
     },
     "Device ID copied": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 ID 복사됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -936,6 +1422,12 @@
     },
     "Device inspector": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 정보"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -946,6 +1438,12 @@
     },
     "Devices": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -956,6 +1454,12 @@
     },
     "Donate": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "후원"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -966,6 +1470,12 @@
     },
     "Donate to FineTune": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune 후원하기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -976,6 +1486,12 @@
     },
     "Done reordering": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "순서 변경 완료"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -986,6 +1502,12 @@
     },
     "Drag or type a number to set priority": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하거나 숫자를 입력해 우선순위를 정하세요"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -996,6 +1518,12 @@
     },
     "Edit priority position": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "우선순위 편집"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1006,6 +1534,12 @@
     },
     "Edit volume percentage": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 백분율 편집"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1016,6 +1550,12 @@
     },
     "Electronic": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일렉트로닉"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1026,6 +1566,12 @@
     },
     "Enable in System Settings → Privacy & Security → Screen & System Audio Recording": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹음에서 켜세요"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1039,6 +1585,12 @@
     },
     "Equalizer": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이퀄라이저"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1049,6 +1601,12 @@
     },
     "Expand device details": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 세부사항 펼치기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1062,6 +1620,12 @@
     },
     "Extra-Fine (1.56%)": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 작게 (1.56%)"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1072,6 +1636,12 @@
     },
     "Failed to fetch catalog": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록을 가져오지 못했습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1082,6 +1652,12 @@
     },
     "Failed to load %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@을(를) 불러오지 못했습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1092,6 +1668,12 @@
     },
     "Failed to parse profile: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필을 해석하지 못함: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1102,6 +1684,12 @@
     },
     "FAVORITES": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1112,6 +1700,12 @@
     },
     "Fine (3.13%)": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작게 (3.13%)"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1125,6 +1719,12 @@
     },
     "FineTune isn't controlling this app yet": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 FineTune이 이 앱을 제어하지 않습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1135,6 +1735,12 @@
     },
     "FineTune needs Accessibility to intercept F10 / F11 / F12.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "F10 / F11 / F12 키를 사용하려면 손쉬운 사용 권한이 필요합니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1145,6 +1751,12 @@
     },
     "FineTune Settings": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune 설정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1155,6 +1767,12 @@
     },
     "Flat": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플랫"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1165,6 +1783,12 @@
     },
     "Follows macOS default": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 기본 기기를 따름"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1175,6 +1799,12 @@
     },
     "Format": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "포맷"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1185,6 +1815,12 @@
     },
     "General": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1198,6 +1834,12 @@
     },
     "Grant": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1208,6 +1850,12 @@
     },
     "Grant Access": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한 허용"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1218,6 +1866,12 @@
     },
     "Granted": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1228,6 +1882,12 @@
     },
     "Hardware": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하드웨어"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1238,6 +1898,12 @@
     },
     "Headphones & Earbuds": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "헤드폰 및 이어폰"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1248,6 +1914,12 @@
     },
     "Hide from main view": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 화면에서 숨기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1258,6 +1930,12 @@
     },
     "Hip-Hop": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "힙합"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1268,6 +1946,12 @@
     },
     "Hotkeys": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전역 단축키"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1278,6 +1962,12 @@
     },
     "How FineTune appears in your menu bar": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에 표시되는 FineTune 아이콘 모양"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1288,6 +1978,12 @@
     },
     "How much each keypress changes the volume. Applies to media keys, configured hotkeys, and arrow-key nav in the popup.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키를 한 번 누를 때 바뀌는 음량입니다. 미디어 키, 지정한 단축키, 팝업의 화살표 키에 적용됩니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1298,6 +1994,12 @@
     },
     "How the volume indicator appears": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 표시가 나타나는 모양"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1308,6 +2010,12 @@
     },
     "HUD Style": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 표시 스타일"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1321,6 +2029,12 @@
     },
     "Icon Style": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘 스타일"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1331,6 +2045,12 @@
     },
     "Ignore app": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 무시"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1341,6 +2061,12 @@
     },
     "Ignored": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무시됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1351,6 +2077,12 @@
     },
     "Import custom profile": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자 프로필 가져오기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1361,6 +2093,12 @@
     },
     "Import ParametricEQ.txt...": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ParametricEQ.txt 가져오기..."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1371,6 +2109,12 @@
     },
     "Initial volume for new apps": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 앱에 처음 적용할 음량"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1381,6 +2125,12 @@
     },
     "Input Devices": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1391,6 +2141,12 @@
     },
     "Invalid catalog data": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록 데이터가 올바르지 않습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1401,6 +2157,12 @@
     },
     "Invalid profile data": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 데이터가 올바르지 않습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1411,6 +2173,12 @@
     },
     "Invalid profile URL": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 URL이 올바르지 않습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1421,6 +2189,12 @@
     },
     "Jazz": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재즈"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1431,6 +2205,12 @@
     },
     "Last checked": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막 확인"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1441,6 +2221,12 @@
     },
     "Late Night": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "심야"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1451,6 +2237,12 @@
     },
     "Launch at Login": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 시 실행"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1461,6 +2253,12 @@
     },
     "Light": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1471,6 +2269,12 @@
     },
     "Listening": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "감상"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1481,6 +2285,12 @@
     },
     "Loading headphone catalog...": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "헤드폰 목록 불러오는 중..."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1491,6 +2301,12 @@
     },
     "Loading profile...": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 불러오는 중..."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1501,6 +2317,12 @@
     },
     "Lock Input Device": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 기기 고정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1511,6 +2333,12 @@
     },
     "Loudness": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라우드니스"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1521,6 +2349,12 @@
     },
     "Loudness Compensation": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라우드니스 보정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1531,6 +2365,12 @@
     },
     "Lower volume for the app playing audio": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소리를 재생 중인 앱의 음량을 낮춥니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1541,6 +2381,12 @@
     },
     "Match macOS, or lock to Light or Dark": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 설정을 따르거나 라이트 또는 다크로 고정합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1551,6 +2397,12 @@
     },
     "Media": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1561,6 +2413,12 @@
     },
     "Media Keys": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 키"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1571,6 +2429,12 @@
     },
     "Media Keys Control": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 키 제어"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1581,6 +2445,12 @@
     },
     "Media keys offline": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 키 작동 중지됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1591,6 +2461,12 @@
     },
     "Media keys offline. Retry to reinstall the event tap.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 키가 작동하지 않습니다. 다시 시도하면 이벤트 탭을 재설치합니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1601,6 +2477,12 @@
     },
     "Menu Bar": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1611,6 +2493,12 @@
     },
     "Microphones": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1621,6 +2509,12 @@
     },
     "Movie": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영화"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1631,6 +2525,12 @@
     },
     "Multi": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다중"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1641,6 +2541,12 @@
     },
     "Multi · %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다중 · %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1651,12 +2557,6 @@
     },
     "Multi · %lld devices": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "多设备 · %lld 台设备"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -1674,11 +2574,29 @@
               }
             }
           }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다중 · 기기 %lld대"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多设备 · %lld 台设备"
+          }
         }
       }
     },
     "Music": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음악"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1689,6 +2607,12 @@
     },
     "Mute": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음소거"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1699,6 +2623,12 @@
     },
     "Mute microphone": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크 음소거"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1709,6 +2639,12 @@
     },
     "Mute or unmute the app playing audio": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소리를 재생 중인 앱을 음소거하거나 해제합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1719,6 +2655,12 @@
     },
     "Muted": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음소거됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1729,6 +2671,12 @@
     },
     "My Presets": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나의 프리셋"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1739,6 +2687,12 @@
     },
     "Network error: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크 오류: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1749,6 +2703,12 @@
     },
     "No apps playing audio": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소리를 재생 중인 앱 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1759,6 +2719,12 @@
     },
     "No correction active": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적용된 보정 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1769,6 +2735,12 @@
     },
     "No correction active. Search or pick a favorite below.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적용된 보정이 없습니다. 검색하거나 아래 즐겨찾기에서 선택하세요."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1779,6 +2751,12 @@
     },
     "No Input": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1789,6 +2767,12 @@
     },
     "No matching icons": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일치하는 아이콘 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1799,6 +2783,12 @@
     },
     "No Output": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출력 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1809,6 +2799,12 @@
     },
     "No profiles found": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필을 찾을 수 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1819,6 +2815,12 @@
     },
     "Normal (6.25%)": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보통 (6.25%)"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1829,6 +2831,12 @@
     },
     "Not available in multi mode": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다중 모드에서는 사용할 수 없습니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1839,6 +2847,12 @@
     },
     "Not controlled by FineTune": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune에서 제어하지 않음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1849,6 +2863,12 @@
     },
     "Off": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끔"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1859,6 +2879,12 @@
     },
     "On": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켬"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1869,6 +2895,12 @@
     },
     "Open %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 열기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1879,6 +2911,12 @@
     },
     "Open device inspector": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 정보 열기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1889,6 +2927,12 @@
     },
     "Open System Settings": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 열기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1899,6 +2943,12 @@
     },
     "Opens file picker for ParametricEQ.txt files": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ParametricEQ.txt 파일 선택 창을 엽니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1909,6 +2959,12 @@
     },
     "Other": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기타"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1919,6 +2975,12 @@
     },
     "Output Devices": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출력 기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1929,6 +2991,12 @@
     },
     "Paired": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페어링됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1939,6 +3007,12 @@
     },
     "Pin app": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 고정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1949,6 +3023,12 @@
     },
     "Podcast": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팟캐스트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1959,6 +3039,12 @@
     },
     "Pop": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1969,6 +3055,12 @@
     },
     "Popup Size": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝업 크기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1979,6 +3071,12 @@
     },
     "Preamp": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리앰프"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1989,6 +3087,12 @@
     },
     "Preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -1999,6 +3103,12 @@
     },
     "Preset name": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 이름"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2009,6 +3119,12 @@
     },
     "Prevent auto-switching when devices connect": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기를 연결해도 입력이 자동으로 바뀌지 않게 합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2019,6 +3135,12 @@
     },
     "Profile not found: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필을 찾을 수 없음: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2029,6 +3151,12 @@
     },
     "Quit": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종료"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2039,6 +3167,12 @@
     },
     "Quit FineTune": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune 종료"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2049,6 +3183,12 @@
     },
     "Quit FineTune (⌘Q)": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune 종료 (⌘Q)"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2059,6 +3199,12 @@
     },
     "R&B": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R&B"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2069,6 +3215,12 @@
     },
     "Raise volume for the app playing audio": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소리를 재생 중인 앱의 음량을 높입니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2079,6 +3231,12 @@
     },
     "Registers FineTune in the Accessibility list and opens System Settings.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "손쉬운 사용 목록에 FineTune을 추가하고 시스템 설정을 엽니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2089,6 +3247,12 @@
     },
     "Reinstalls the media-key event tap.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 키 이벤트 탭을 재설치합니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2099,6 +3263,12 @@
     },
     "Remove correction profile": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보정 프로필 제거"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2109,6 +3279,12 @@
     },
     "Remove from favorites": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기에서 제거"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2119,6 +3295,12 @@
     },
     "Rename current preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 프리셋 이름 변경"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2129,6 +3311,12 @@
     },
     "Rename preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 이름 변경"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2139,6 +3327,12 @@
     },
     "Reorder devices": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 순서 변경"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2149,6 +3343,12 @@
     },
     "Reset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재설정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2159,6 +3359,12 @@
     },
     "Reset All Settings": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 설정 재설정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2169,6 +3375,12 @@
     },
     "Reset all settings?": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 설정을 재설정하겠습니까?"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2179,6 +3391,12 @@
     },
     "Restore Default": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 복원"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2189,6 +3407,12 @@
     },
     "Retry": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2199,6 +3423,12 @@
     },
     "Returns to no correction state": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보정을 적용하지 않은 상태로 되돌립니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2209,6 +3439,12 @@
     },
     "Rock": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "록"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2219,6 +3455,12 @@
     },
     "Sample rate": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "샘플 레이트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2229,6 +3471,12 @@
     },
     "Sample rate: %@. Activate to change.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "샘플 레이트: %@. 변경하려면 활성화하세요."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2239,6 +3487,12 @@
     },
     "Save current EQ as preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 EQ를 프리셋으로 저장"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2249,6 +3503,12 @@
     },
     "Save current EQ curve as a new preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 EQ 곡선을 새 프리셋으로 저장"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2259,6 +3519,12 @@
     },
     "Save preset": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리셋 저장"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2269,6 +3535,12 @@
     },
     "Search headphones": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "헤드폰 검색"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2279,6 +3551,12 @@
     },
     "Search headphones...": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "헤드폰 검색..."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2289,6 +3567,12 @@
     },
     "Search icons": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘 검색"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2299,6 +3583,12 @@
     },
     "Search or pick a favorite below": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색하거나 아래 즐겨찾기에서 선택하세요"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2309,6 +3599,12 @@
     },
     "Select": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2319,6 +3615,12 @@
     },
     "Select an AutoEQ ParametricEQ.txt file": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoEQ ParametricEQ.txt 파일을 선택하세요"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2329,6 +3631,12 @@
     },
     "Set as default": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값으로 설정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2339,6 +3647,12 @@
     },
     "Settings": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2349,6 +3663,12 @@
     },
     "Shortcuts": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "단축키"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2359,6 +3679,12 @@
     },
     "Show in main view": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 화면에 표시"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2369,6 +3695,12 @@
     },
     "Show notification when an audio device disconnects": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오 기기 연결이 끊기면 알림을 표시합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2379,6 +3711,12 @@
     },
     "Show or hide the menu bar popup": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 팝업을 표시하거나 가립니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2389,6 +3727,12 @@
     },
     "Single": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "단일"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2399,6 +3743,12 @@
     },
     "Small Speakers": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소형 스피커"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2409,6 +3759,12 @@
     },
     "Smaller fits more on screen; larger leaves more breathing room.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작게 하면 더 많이 표시되고, 크게 하면 여백이 넉넉해집니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2419,6 +3775,12 @@
     },
     "Software": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소프트웨어"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2429,6 +3791,12 @@
     },
     "Software Updates": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소프트웨어 업데이트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2439,6 +3807,12 @@
     },
     "Spacious": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크게"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2449,6 +3823,12 @@
     },
     "Speaker": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스피커"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2459,6 +3839,12 @@
     },
     "Speakers": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스피커"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2469,6 +3855,12 @@
     },
     "Speech": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2479,6 +3871,12 @@
     },
     "Spoken Word": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "낭독"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2489,6 +3887,12 @@
     },
     "Star on GitHub": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub에서 별 주기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2499,6 +3903,12 @@
     },
     "Start FineTune when you log in": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인하면 FineTune을 실행합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2509,6 +3919,12 @@
     },
     "Stop ignoring": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무시 해제"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2519,6 +3935,12 @@
     },
     "Suggested": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추천"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2529,6 +3951,12 @@
     },
     "System": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2539,6 +3967,12 @@
     },
     "System Audio": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 오디오"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2549,6 +3983,12 @@
     },
     "System Sounds": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 사운드"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2559,6 +3999,12 @@
     },
     "Tahoe": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahoe"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2569,6 +4015,12 @@
     },
     "The system disabled FineTune's event tap — usually after a sleep/wake cycle or a main-thread stall. Retry to reinstall it.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템이 FineTune의 이벤트 탭을 비활성화했습니다. 주로 잠자기에서 깨어난 뒤나 앱이 잠시 멈췄을 때 발생합니다. 다시 시도하면 재설치합니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2579,6 +4031,12 @@
     },
     "Theme": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "테마"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2589,6 +4047,12 @@
     },
     "This cannot be undone.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 작업은 취소할 수 없습니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2599,6 +4063,12 @@
     },
     "Toggle FineTune Popup": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune 팝업 열기/닫기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2609,6 +4079,12 @@
     },
     "Transport": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 방식"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2619,6 +4095,12 @@
     },
     "Treble Boost": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고음 강화"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2629,6 +4111,12 @@
     },
     "Turn on Bluetooth to connect devices": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기를 연결하려면 Bluetooth를 켜세요"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2639,6 +4127,12 @@
     },
     "Turn on only if the volume slider doesn't work. FineTune remembers this for each device.": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 슬라이더가 작동하지 않을 때만 켜세요. 기기별로 설정이 기억됩니다."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2649,6 +4143,12 @@
     },
     "Type to search headphones": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력하여 헤드폰 검색"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2659,6 +4159,12 @@
     },
     "Unknown device": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알 수 없는 기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2669,6 +4175,12 @@
     },
     "Unmute": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음소거 해제"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2679,6 +4191,12 @@
     },
     "Unmute microphone": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크 음소거 해제"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2689,6 +4207,12 @@
     },
     "Unmuted": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음소거 해제됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2699,6 +4223,12 @@
     },
     "Unpin app": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 고정 해제"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2709,6 +4239,12 @@
     },
     "Updates": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2719,6 +4255,12 @@
     },
     "Use F11/F12 (or volume keys) to control FineTune": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "F11/F12(또는 음량 키)로 FineTune을 제어합니다"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2729,6 +4271,12 @@
     },
     "Use FineTune's software volume": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FineTune 소프트웨어 음량 사용"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2739,6 +4287,12 @@
     },
     "Utility": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2755,6 +4309,12 @@
             "value": "Version %1$@ · %2$@"
           }
         },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버전 %1$@ · %2$@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2765,6 +4325,12 @@
     },
     "Version %@ · Never checked": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버전 %@ · 확인한 적 없음"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2781,6 +4347,12 @@
             "value": "Version %1$@ (%2$@)"
           }
         },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버전 %1$@(%2$@)"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2791,6 +4363,12 @@
     },
     "Virtual": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가상"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2801,6 +4379,12 @@
     },
     "Vocal Clarity": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보컬 강조"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2811,6 +4395,12 @@
     },
     "Volume": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2821,6 +4411,12 @@
     },
     "Volume %lld percent": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 %lld퍼센트"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2831,6 +4427,12 @@
     },
     "Volume boost %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 증폭 %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2841,6 +4443,12 @@
     },
     "Volume boost: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 증폭: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2851,6 +4459,12 @@
     },
     "Volume for alerts and notifications": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "경고음 및 알림 음량"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2861,6 +4475,12 @@
     },
     "Volume Step": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량 조절 단위"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2871,6 +4491,12 @@
     },
     "Waveform": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파형"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2881,6 +4507,12 @@
     },
     "Where alerts and effects play": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "경고음과 효과음을 재생할 기기"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2891,6 +4523,12 @@
     },
     "Showing %lld of %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 중 %1$lld개 표시"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2901,6 +4539,12 @@
     },
     "In exclusive use by %@ (PID %@)": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@(PID %2$@)에서 독점 사용 중"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2911,6 +4555,12 @@
     },
     "In exclusive use by PID %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PID %@에서 독점 사용 중"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2921,6 +4571,12 @@
     },
     "Active Applications": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "활성 앱"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2931,6 +4587,12 @@
     },
     "Current: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2941,6 +4603,12 @@
     },
     "Dark frosted glass background": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어두운 반투명 유리 배경"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2951,6 +4619,12 @@
     },
     "EQ Card - Lifted": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EQ 카드 - 들어 올림"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2961,6 +4635,12 @@
     },
     "EQ Panel Content": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EQ 패널 내용"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2971,6 +4651,12 @@
     },
     "Expanded Content": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "펼친 내용"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2981,6 +4667,12 @@
     },
     "External Display": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "외장 디스플레이"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -2991,6 +4683,12 @@
     },
     "Following default: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 따름: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3001,6 +4699,12 @@
     },
     "Mode: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모드: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3011,6 +4715,12 @@
     },
     "Primary": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1차"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3021,6 +4731,12 @@
     },
     "Secondary": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2차"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3031,6 +4747,12 @@
     },
     "Selected": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3041,6 +4763,12 @@
     },
     "Selected: %@": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택됨: %@"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3051,6 +4779,12 @@
     },
     "Selected: %lld devices": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택됨: 기기 %lld대"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3061,6 +4795,12 @@
     },
     "Tertiary": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3차"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3071,6 +4811,12 @@
     },
     "Unselected": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택 안 됨"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -3081,6 +4827,12 @@
     },
     "Volume:": {
       "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음량:"
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",

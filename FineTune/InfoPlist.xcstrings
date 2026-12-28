@@ -11,6 +11,12 @@
             "value" : "FineTune"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FineTune"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29,6 +35,12 @@
             "value" : "FineTune needs access to control volume levels for individual applications."
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱별 음량을 조절하려면 오디오 녹음 권한이 필요합니다."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45,6 +57,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "FineTune uses Bluetooth to connect paired audio devices from the menu bar."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴 막대에서 페어링된 오디오 기기를 연결하는 데 Bluetooth를 사용합니다."
           }
         },
         "zh-Hans" : {
@@ -81,6 +99,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "FineTune needs microphone access to capture audio from apps using input-capable devices."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 기기를 사용하는 앱의 오디오를 가져오려면 마이크 권한이 필요합니다."
           }
         },
         "zh-Hans" : {
