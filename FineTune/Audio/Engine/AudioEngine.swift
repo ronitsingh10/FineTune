@@ -1427,10 +1427,10 @@ final class AudioEngine {
         }
 
         if !affectedApps.isEmpty {
-            let fallbackName = fallbackDevice?.name ?? "none"
+            let fallbackName = fallbackDevice.map { settingsManager.displayName(for: $0) } ?? "none"
             logger.info("\(deviceName) disconnected, \(affectedApps.count) app(s) affected")
             if settingsManager.appSettings.showDeviceDisconnectAlerts {
-                showDisconnectNotification(deviceName: deviceName, fallbackName: fallbackName, affectedApps: affectedApps)
+                showDisconnectNotification(deviceName: settingsManager.getDeviceNameOverride(for: deviceUID) ?? deviceName, fallbackName: fallbackName, affectedApps: affectedApps)
             }
         }
 
@@ -1514,7 +1514,7 @@ final class AudioEngine {
         if !affectedApps.isEmpty {
             logger.info("\(deviceName) reconnected, switched \(affectedApps.count) app(s) back")
             if settingsManager.appSettings.showDeviceDisconnectAlerts {
-                showReconnectNotification(deviceName: deviceName, affectedApps: affectedApps)
+                showReconnectNotification(deviceName: settingsManager.getDeviceNameOverride(for: deviceUID) ?? deviceName, affectedApps: affectedApps)
             }
         }
 
@@ -1763,7 +1763,7 @@ final class AudioEngine {
 
             let affectedApps = apps.filter { followsDefault.contains($0.id) }
             if !affectedApps.isEmpty {
-                let deviceName = deviceMonitor.device(for: newDefaultUID)?.name ?? "Default Output"
+                let deviceName = deviceMonitor.device(for: newDefaultUID).map { settingsManager.displayName(for: $0) } ?? "Default Output"
                 logger.info("Default changed to \(deviceName), \(affectedApps.count) app(s) following")
                 if settingsManager.appSettings.showDeviceDisconnectAlerts {
                     showDefaultChangedNotification(newDeviceName: deviceName, affectedApps: affectedApps)

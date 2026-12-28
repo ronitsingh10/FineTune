@@ -8,6 +8,7 @@ struct AppRowControls: View {
     let isMuted: Bool
     let devices: [AudioDevice]
     var deviceIconOverrides: [String: String] = [:]
+    var deviceNameOverrides: [String: String] = [:]
     let selectedDeviceUID: String
     let selectedDeviceUIDs: Set<String>
     let isFollowingDefault: Bool
@@ -115,6 +116,7 @@ struct AppRowControls: View {
             DevicePicker(
                 devices: devices,
                 deviceIconOverrides: deviceIconOverrides,
+                deviceNameOverrides: deviceNameOverrides,
                 selectedDeviceUID: selectedDeviceUID,
                 selectedDeviceUIDs: selectedDeviceUIDs,
                 isFollowingDefault: isFollowingDefault,

@@ -9,6 +9,7 @@ struct AppRow: View {
     let audioLevel: Float
     let devices: [AudioDevice]
     let deviceIconOverrides: [String: String]
+    let deviceNameOverrides: [String: String]
     let selectedDeviceUID: String  // For single mode
     let selectedDeviceUIDs: Set<String>  // For multi mode
     let isFollowingDefault: Bool
@@ -44,6 +45,7 @@ struct AppRow: View {
         audioLevel: Float = 0,
         devices: [AudioDevice],
         deviceIconOverrides: [String: String] = [:],
+        deviceNameOverrides: [String: String] = [:],
         selectedDeviceUID: String,
         selectedDeviceUIDs: Set<String> = [],
         isFollowingDefault: Bool = true,
@@ -75,6 +77,7 @@ struct AppRow: View {
         self.audioLevel = audioLevel
         self.devices = devices
         self.deviceIconOverrides = deviceIconOverrides
+        self.deviceNameOverrides = deviceNameOverrides
         self.selectedDeviceUID = selectedDeviceUID
         self.selectedDeviceUIDs = selectedDeviceUIDs
         self.isFollowingDefault = isFollowingDefault
@@ -141,6 +144,7 @@ struct AppRow: View {
 
                     if let subtitle = DevicePicker.routingSubtitle(
                         devices: devices,
+                        deviceNameOverrides: deviceNameOverrides,
                         selectedDeviceUID: selectedDeviceUID,
                         selectedDeviceUIDs: selectedDeviceUIDs,
                         isFollowingDefault: isFollowingDefault,
@@ -160,6 +164,7 @@ struct AppRow: View {
                     isMuted: isMutedExternal,
                     devices: devices,
                     deviceIconOverrides: deviceIconOverrides,
+                    deviceNameOverrides: deviceNameOverrides,
                     selectedDeviceUID: selectedDeviceUID,
                     selectedDeviceUIDs: selectedDeviceUIDs,
                     isFollowingDefault: isFollowingDefault,

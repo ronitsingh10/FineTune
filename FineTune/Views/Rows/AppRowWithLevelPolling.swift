@@ -8,6 +8,7 @@ struct AppRowWithLevelPolling: View {
     let isMuted: Bool
     let devices: [AudioDevice]
     let deviceIconOverrides: [String: String]
+    let deviceNameOverrides: [String: String]
     let selectedDeviceUID: String
     let selectedDeviceUIDs: Set<String>
     let isFollowingDefault: Bool
@@ -44,6 +45,7 @@ struct AppRowWithLevelPolling: View {
         isMuted: Bool,
         devices: [AudioDevice],
         deviceIconOverrides: [String: String] = [:],
+        deviceNameOverrides: [String: String] = [:],
         selectedDeviceUID: String,
         selectedDeviceUIDs: Set<String> = [],
         isFollowingDefault: Bool = true,
@@ -76,6 +78,7 @@ struct AppRowWithLevelPolling: View {
         self.isMuted = isMuted
         self.devices = devices
         self.deviceIconOverrides = deviceIconOverrides
+        self.deviceNameOverrides = deviceNameOverrides
         self.selectedDeviceUID = selectedDeviceUID
         self.selectedDeviceUIDs = selectedDeviceUIDs
         self.isFollowingDefault = isFollowingDefault
@@ -111,6 +114,7 @@ struct AppRowWithLevelPolling: View {
             audioLevel: displayLevel,
             devices: devices,
             deviceIconOverrides: deviceIconOverrides,
+            deviceNameOverrides: deviceNameOverrides,
             selectedDeviceUID: selectedDeviceUID,
             selectedDeviceUIDs: selectedDeviceUIDs,
             isFollowingDefault: isFollowingDefault,

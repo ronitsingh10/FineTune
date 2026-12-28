@@ -43,6 +43,7 @@ struct DeviceRow: View {
     let onAutoEQPreampToggle: (() -> Void)?
     let isFocused: Bool
     let iconOverrideSymbol: String?
+    let nameOverride: String?
 
     @State private var sliderValue: Double
     @State private var isEditing = false
@@ -94,7 +95,8 @@ struct DeviceRow: View {
         autoEQPreampEnabled: Bool = true,
         onAutoEQPreampToggle: (() -> Void)? = nil,
         isFocused: Bool = false,
-        iconOverrideSymbol: String? = nil
+        iconOverrideSymbol: String? = nil,
+        nameOverride: String? = nil
     ) {
         self.device = device
         self.isDefault = isDefault
@@ -118,6 +120,7 @@ struct DeviceRow: View {
         self.onAutoEQPreampToggle = onAutoEQPreampToggle
         self.isFocused = isFocused
         self.iconOverrideSymbol = iconOverrideSymbol
+        self.nameOverride = nameOverride
         self._sliderValue = State(initialValue: Self.volumeToSlider(volume, backend: volumeBackend))
     }
 
@@ -150,7 +153,7 @@ struct DeviceRow: View {
             // Device name + optional AutoEQ profile subtitle + AutoEQ picker
             HStack(spacing: DesignTokens.Spacing.xs) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name)
+                    Text(nameOverride ?? device.name)
                         .font(DesignTokens.Typography.rowName)
                         .lineLimit(1)
                         .help(device.name)

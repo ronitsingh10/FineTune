@@ -230,7 +230,8 @@ final class MediaKeyMonitor {
             return
         }
         let tier = volumeMonitor.outputVolumeBackend(for: deviceID)
-        let deviceName = audioEngine.deviceMonitor.outputDevices.first { $0.id == deviceID }?.name ?? ""
+        let deviceName = audioEngine.deviceMonitor.outputDevices.first { $0.id == deviceID }
+            .map { audioEngine.settingsManager.displayName(for: $0) } ?? ""
         handleCore(
             event: event,
             deviceID: deviceID,

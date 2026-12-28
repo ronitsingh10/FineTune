@@ -392,7 +392,7 @@ struct MenuBarPopupView: View {
               let device = sortedDevices.first(where: { $0.uid == uid }) else {
             return "No Output"
         }
-        return device.name
+        return audioEngine.settingsManager.displayName(for: device)
     }
 
     /// Name of the current default input device
@@ -401,7 +401,7 @@ struct MenuBarPopupView: View {
               let device = sortedInputDevices.first(where: { $0.uid == uid }) else {
             return "No Input"
         }
-        return device.name
+        return audioEngine.settingsManager.displayName(for: device)
     }
 
     /// Subtle display of both default devices in header
@@ -563,7 +563,8 @@ struct MenuBarPopupView: View {
                             deviceVolumeMonitor.setInputMute(for: device.id, to: !currentMute)
                         },
                         isFocused: hasKeyboardEngaged && selectedRow == .device(uid: device.uid),
-                        iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid)
+                        iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid),
+                        nameOverride: audioEngine.settingsManager.getDeviceNameOverride(for: device.uid)
                     )
                     .id(PopupKeyboardNavModel.RowID.device(uid: device.uid))
                 }
@@ -619,7 +620,8 @@ struct MenuBarPopupView: View {
                             audioEngine.setAutoEQPreampEnabled(!audioEngine.autoEQPreampEnabled)
                         },
                         isFocused: hasKeyboardEngaged && selectedRow == .device(uid: device.uid),
-                        iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid)
+                        iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid),
+                        nameOverride: audioEngine.settingsManager.getDeviceNameOverride(for: device.uid)
                     )
                     .id(PopupKeyboardNavModel.RowID.device(uid: device.uid))
                 }
@@ -644,6 +646,7 @@ struct MenuBarPopupView: View {
         DeviceEditRow(
             device: device,
             iconOverrideSymbol: audioEngine.settingsManager.getDeviceIconOverride(for: device.uid),
+            nameOverride: audioEngine.settingsManager.getDeviceNameOverride(for: device.uid),
             priorityIndex: index,
             isDefault: device.id == defaultDeviceID,
             isInputDevice: showingInputDevices,
@@ -678,6 +681,9 @@ struct MenuBarPopupView: View {
             onIconSelect: { symbol in
                 audioEngine.settingsManager.setDeviceIconOverride(for: device.uid, to: symbol)
             },
+            onRename: { name in
+                audioEngine.settingsManager.setDeviceNameOverride(for: device.uid, to: name)
+            },
             expandedContent: {
                 // Only render when actually expanded. Input devices skip
                 // the expand, so this is never hit for them.
@@ -697,7 +703,7 @@ struct MenuBarPopupView: View {
             }
         )
         .draggable(device.uid) {
-            Text(device.name)
+            Text(audioEngine.settingsManager.displayName(for: device))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -867,6 +873,7 @@ struct MenuBarPopupView: View {
                 isMuted: audioEngine.getMute(for: app),
                 devices: sortedDevices,
                 deviceIconOverrides: audioEngine.settingsManager.deviceIconOverrides,
+                deviceNameOverrides: audioEngine.settingsManager.deviceNameOverrides,
                 selectedDeviceUID: deviceUID,
                 selectedDeviceUIDs: audioEngine.getSelectedDeviceUIDs(for: app),
                 isFollowingDefault: audioEngine.isFollowingDefault(for: app),
@@ -939,6 +946,7 @@ struct MenuBarPopupView: View {
             volume: audioEngine.getVolumeForInactive(identifier: identifier),
             devices: sortedDevices,
             deviceIconOverrides: audioEngine.settingsManager.deviceIconOverrides,
+            deviceNameOverrides: audioEngine.settingsManager.deviceNameOverrides,
             selectedDeviceUID: audioEngine.getDeviceRoutingForInactive(identifier: identifier),
             selectedDeviceUIDs: audioEngine.getSelectedDeviceUIDsForInactive(identifier: identifier),
             isFollowingDefault: audioEngine.isFollowingDefaultForInactive(identifier: identifier),

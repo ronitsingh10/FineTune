@@ -13,6 +13,7 @@ struct InactiveAppRow: View {
     let volume: Float  // Linear gain 0-1 (boost applied separately)
     let devices: [AudioDevice]
     let deviceIconOverrides: [String: String]
+    let deviceNameOverrides: [String: String]
     let selectedDeviceUID: String?
     let selectedDeviceUIDs: Set<String>
     let isFollowingDefault: Bool
@@ -46,6 +47,7 @@ struct InactiveAppRow: View {
         volume: Float,
         devices: [AudioDevice],
         deviceIconOverrides: [String: String] = [:],
+        deviceNameOverrides: [String: String] = [:],
         selectedDeviceUID: String?,
         selectedDeviceUIDs: Set<String> = [],
         isFollowingDefault: Bool = true,
@@ -76,6 +78,7 @@ struct InactiveAppRow: View {
         self.volume = volume
         self.devices = devices
         self.deviceIconOverrides = deviceIconOverrides
+        self.deviceNameOverrides = deviceNameOverrides
         self.selectedDeviceUID = selectedDeviceUID
         self.selectedDeviceUIDs = selectedDeviceUIDs
         self.isFollowingDefault = isFollowingDefault
@@ -127,6 +130,7 @@ struct InactiveAppRow: View {
 
                     if let subtitle = DevicePicker.routingSubtitle(
                         devices: devices,
+                        deviceNameOverrides: deviceNameOverrides,
                         selectedDeviceUID: selectedDeviceUID ?? defaultDeviceUID ?? "",
                         selectedDeviceUIDs: selectedDeviceUIDs,
                         isFollowingDefault: isFollowingDefault,
@@ -146,6 +150,7 @@ struct InactiveAppRow: View {
                     isMuted: isMuted,
                     devices: devices,
                     deviceIconOverrides: deviceIconOverrides,
+                    deviceNameOverrides: deviceNameOverrides,
                     selectedDeviceUID: selectedDeviceUID ?? defaultDeviceUID ?? "",
                     selectedDeviceUIDs: selectedDeviceUIDs,
                     isFollowingDefault: isFollowingDefault,

@@ -13,6 +13,7 @@ struct InputDeviceRow: View {
     let onMuteToggle: () -> Void
     let isFocused: Bool
     let iconOverrideSymbol: String?
+    let nameOverride: String?
 
     @State private var sliderValue: Double
     @State private var isEditing = false
@@ -49,7 +50,8 @@ struct InputDeviceRow: View {
         onVolumeChange: @escaping (Float) -> Void,
         onMuteToggle: @escaping () -> Void,
         isFocused: Bool = false,
-        iconOverrideSymbol: String? = nil
+        iconOverrideSymbol: String? = nil,
+        nameOverride: String? = nil
     ) {
         self.device = device
         self.isDefault = isDefault
@@ -60,6 +62,7 @@ struct InputDeviceRow: View {
         self.onMuteToggle = onMuteToggle
         self.isFocused = isFocused
         self.iconOverrideSymbol = iconOverrideSymbol
+        self.nameOverride = nameOverride
         self._sliderValue = State(initialValue: Double(volume))
     }
 
@@ -89,7 +92,7 @@ struct InputDeviceRow: View {
             DeviceBadge(icon: displayIcon, isSelected: isDefault, fallbackSymbol: "mic")
 
             // Device name
-            Text(device.name)
+            Text(nameOverride ?? device.name)
                 .font(DesignTokens.Typography.rowName)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
