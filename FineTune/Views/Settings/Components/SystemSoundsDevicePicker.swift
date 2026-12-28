@@ -9,6 +9,7 @@ import SwiftUI
 struct SystemSoundsDevicePicker: View {
     let devices: [AudioDevice]
     var deviceIconOverrides: [String: String] = [:]
+    var deviceNameOverrides: [String: String] = [:]
     let selectedDeviceUID: String?
     let defaultDeviceUID: String?
     let isFollowingDefault: Bool
@@ -19,6 +20,7 @@ struct SystemSoundsDevicePicker: View {
         DevicePicker(
             devices: devices,
             deviceIconOverrides: deviceIconOverrides,
+            deviceNameOverrides: deviceNameOverrides,
             selectedDeviceUID: selectedDeviceUID ?? "",
             isFollowingDefault: isFollowingDefault,
             defaultDeviceUID: defaultDeviceUID,

@@ -9,6 +9,7 @@ import AppKit
 struct DeviceEditRow<ExpandedContent: View>: View {
     let device: AudioDevice
     var iconOverrideSymbol: String? = nil
+    var nameOverride: String? = nil
     let priorityIndex: Int
     let isDefault: Bool
     let isInputDevice: Bool
@@ -19,11 +20,14 @@ struct DeviceEditRow<ExpandedContent: View>: View {
     let onToggleExpand: () -> Void
     let onToggleHidden: () -> Void
     var onIconSelect: ((String?) -> Void)? = nil
+    /// Receives the new display name, or nil to restore the system name.
+    var onRename: ((String?) -> Void)? = nil
     @ViewBuilder let expandedContent: () -> ExpandedContent
 
     @State private var isInfoButtonHovered = false
     @State private var showingIconPicker = false
     @State private var isIconHovered = false
+    @State private var isRenaming = false
 
     private var displayIcon: NSImage? {
         DeviceIconResolver.displayIcon(
@@ -69,12 +73,15 @@ struct DeviceEditRow<ExpandedContent: View>: View {
             iconButton
 
             HStack(spacing: DesignTokens.Spacing.sm) {
-                Text(device.name)
-                    .font(DesignTokens.Typography.rowName)
-                    .lineLimit(1)
-                    .help(device.uid)
+                EditableDeviceName(
+                    systemName: device.name,
+                    nameOverride: nameOverride,
+                    helpText: device.uid,
+                    isEditing: $isRenaming,
+                    onRename: { onRename?($0) }
+                )
 
-                if isDefault {
+                if isDefault && !isRenaming {
                     Text("DEFAULT")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(DesignTokens.Colors.textSecondary)
@@ -89,9 +96,11 @@ struct DeviceEditRow<ExpandedContent: View>: View {
                 Spacer()
             }
             .contentShape(Rectangle())
-            .onTapGesture { onToggleExpand() }
+            .onTapGesture { if !isRenaming { onToggleExpand() } }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(isExpanded ? "Collapse device details" : "Expand device details")
+
+            renameButton
 
             hideToggleButton
 
@@ -139,6 +148,25 @@ struct DeviceEditRow<ExpandedContent: View>: View {
                 onSelect: { symbol in onIconSelect?(symbol) }
             )
         }
+    }
+
+    private var renameButton: some View {
+        Button {
+            isRenaming = true
+        } label: {
+            Image(systemName: "pencil")
+                .font(.system(size: 11))
+                .foregroundStyle(DesignTokens.Colors.textTertiary)
+                .frame(
+                    minWidth: DesignTokens.Dimensions.minTouchTarget,
+                    minHeight: DesignTokens.Dimensions.minTouchTarget
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isRenaming)
+        .help("Rename device")
+        .accessibilityLabel("Rename device")
     }
 
     /// Eye / eye-slash toggle. Disabled for the current default device —

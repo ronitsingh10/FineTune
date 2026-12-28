@@ -124,6 +124,7 @@ final class SettingsManager {
         // the user via the device detail sheet's manual override toggle.
         var deviceVolumeTierOverride: [String: VolumeControlTier] = [:]
         var deviceIconOverrides: [String: String] = [:]  // device UID → SF Symbol name
+        var deviceNameOverrides: [String: String] = [:]  // device UID → user-chosen display name
 
         // Device priority (ordered device UIDs, highest priority first)
         var outputDevicePriority: [String] = []
@@ -180,6 +181,7 @@ final class SettingsManager {
                 .mapValues { min($0, 1.0) }
             deviceVolumeTierOverride = try c.decodeIfPresent([String: VolumeControlTier].self, forKey: .deviceVolumeTierOverride) ?? [:]
             deviceIconOverrides = try c.decodeIfPresent([String: String].self, forKey: .deviceIconOverrides) ?? [:]
+            deviceNameOverrides = try c.decodeIfPresent([String: String].self, forKey: .deviceNameOverrides) ?? [:]
             outputDevicePriority = try c.decodeIfPresent([String].self, forKey: .outputDevicePriority) ?? []
             inputDevicePriority = try c.decodeIfPresent([String].self, forKey: .inputDevicePriority) ?? []
             hiddenOutputDeviceUIDs = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenOutputDeviceUIDs) ?? []
@@ -468,6 +470,37 @@ final class SettingsManager {
             settings.deviceIconOverrides.removeValue(forKey: deviceUID)
         }
         scheduleSave()
+    }
+
+    // MARK: - Per-Device Name Override
+
+    /// Returns the user-chosen display name for a device, or nil when the
+    /// system name should be shown.
+    func getDeviceNameOverride(for deviceUID: String) -> String? {
+        settings.deviceNameOverrides[deviceUID]
+    }
+
+    /// All UID → display name overrides, for views that render many devices.
+    var deviceNameOverrides: [String: String] {
+        settings.deviceNameOverrides
+    }
+
+    /// Sets or clears the display name for a device. Surrounding whitespace is
+    /// trimmed; `nil` or a blank name returns the device to its system name.
+    func setDeviceNameOverride(for deviceUID: String, to name: String?) {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            settings.deviceNameOverrides.removeValue(forKey: deviceUID)
+        } else {
+            settings.deviceNameOverrides[deviceUID] = trimmed
+        }
+        scheduleSave()
+    }
+
+    /// Name to show for a device. Display only: matching logic (DDC, paired
+    /// Bluetooth devices, icon suggestions) must keep using `AudioDevice.name`.
+    func displayName(for device: AudioDevice) -> String {
+        device.displayName(overrides: settings.deviceNameOverrides)
     }
 
     // MARK: - Device Priority
@@ -852,6 +885,7 @@ final class SettingsManager {
         settings.softwareDeviceSavedVolumes.removeAll()
         settings.deviceVolumeTierOverride.removeAll()
         settings.deviceIconOverrides.removeAll()
+        settings.deviceNameOverrides.removeAll()
         settings.outputDevicePriority.removeAll()
         settings.inputDevicePriority.removeAll()
         settings.hiddenOutputDeviceUIDs.removeAll()

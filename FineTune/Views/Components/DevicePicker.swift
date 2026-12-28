@@ -13,6 +13,7 @@ struct DevicePicker: View {
 
     let devices: [AudioDevice]
     var deviceIconOverrides: [String: String] = [:]
+    var deviceNameOverrides: [String: String] = [:]
     let selectedDeviceUID: String  // For single mode
     let selectedDeviceUIDs: Set<String>  // For multi mode
     let isFollowingDefault: Bool
@@ -83,7 +84,7 @@ struct DevicePicker: View {
                 return singleModeText
             }
             if count == 1 {
-                return validMultiSelections[0].name
+                return validMultiSelections[0].displayName(overrides: deviceNameOverrides)
             }
             return "\(count) devices"
         }
@@ -94,7 +95,7 @@ struct DevicePicker: View {
         if isFollowingDefault {
             return "System Audio"
         } else if let device = devices.first(where: { $0.uid == selectedDeviceUID }) {
-            return device.name
+            return device.displayName(overrides: deviceNameOverrides)
         }
         return "Select"
     }
@@ -351,6 +352,7 @@ struct DevicePicker: View {
                 }
                 return nil
             }(),
+            deviceNameOverrides: deviceNameOverrides,
             isSelected: isSelected,
             isDisabled: isDisabled,
             isMultiMode: currentMode == .multi,
@@ -416,6 +418,7 @@ struct DevicePicker: View {
 private struct DevicePickerRow: View {
     let item: DevicePicker.MenuItem
     let resolvedIcon: NSImage?
+    let deviceNameOverrides: [String: String]
     let isSelected: Bool
     let isDisabled: Bool
     let isMultiMode: Bool
@@ -523,7 +526,7 @@ private struct DevicePickerRow: View {
                 }
             }
         case .device(let device):
-            Text(device.name)
+            Text(device.displayName(overrides: deviceNameOverrides))
                 .lineLimit(1)
         }
     }
@@ -534,6 +537,7 @@ private struct DevicePickerRow: View {
 extension DevicePicker {
     static func routingSubtitle(
         devices: [AudioDevice],
+        deviceNameOverrides: [String: String] = [:],
         selectedDeviceUID: String,
         selectedDeviceUIDs: Set<String>,
         isFollowingDefault: Bool,
@@ -542,12 +546,12 @@ extension DevicePicker {
         switch mode {
         case .single:
             if isFollowingDefault { return nil }
-            return devices.first(where: { $0.uid == selectedDeviceUID })?.name
+            return devices.first(where: { $0.uid == selectedDeviceUID })?.displayName(overrides: deviceNameOverrides)
         case .multi:
             let valid = devices.filter { selectedDeviceUIDs.contains($0.uid) }
             switch valid.count {
             case 0:  return "Multi"
-            case 1:  return "Multi · \(valid[0].name)"
+            case 1:  return "Multi · \(valid[0].displayName(overrides: deviceNameOverrides))"
             default: return "Multi · \(valid.count) devices"
             }
         }
@@ -561,6 +565,7 @@ extension DevicePicker {
     init(
         devices: [AudioDevice],
         deviceIconOverrides: [String: String] = [:],
+        deviceNameOverrides: [String: String] = [:],
         selectedDeviceUID: String,
         isFollowingDefault: Bool,
         defaultDeviceUID: String?,
@@ -570,6 +575,7 @@ extension DevicePicker {
     ) {
         self.devices = devices
         self.deviceIconOverrides = deviceIconOverrides
+        self.deviceNameOverrides = deviceNameOverrides
         self.selectedDeviceUID = selectedDeviceUID
         self.selectedDeviceUIDs = []
         self.isFollowingDefault = isFollowingDefault

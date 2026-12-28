@@ -38,6 +38,7 @@ struct SettingsJSONTests {
         original.hiddenOutputDeviceUIDs = ["uid-hidden-out-1", "uid-hidden-out-2"]
         original.hiddenInputDeviceUIDs = ["uid-hidden-in-1"]
         original.deviceIconOverrides = ["uid-a": "airpodsmax", "uid-b": "gamecontroller.fill"]
+        original.deviceNameOverrides = ["uid-a": "Living Room"]
 
         let data = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(SettingsManager.Settings.self, from: data)
@@ -54,6 +55,7 @@ struct SettingsJSONTests {
         #expect(decoded.hiddenOutputDeviceUIDs == original.hiddenOutputDeviceUIDs)
         #expect(decoded.hiddenInputDeviceUIDs == original.hiddenInputDeviceUIDs)
         #expect(decoded.deviceIconOverrides == original.deviceIconOverrides)
+        #expect(decoded.deviceNameOverrides == original.deviceNameOverrides)
     }
 
     @Test("Decoding empty JSON produces valid defaults")
@@ -69,6 +71,7 @@ struct SettingsJSONTests {
         #expect(decoded.hiddenOutputDeviceUIDs.isEmpty)
         #expect(decoded.hiddenInputDeviceUIDs.isEmpty)
         #expect(decoded.deviceIconOverrides.isEmpty)
+        #expect(decoded.deviceNameOverrides.isEmpty)
     }
 
     @Test("Decoding with extra unknown keys is tolerated")
