@@ -23,6 +23,12 @@ final class AudioEngine {
 
     private var taps: [pid_t: any ProcessTapControlling] = [:]
 
+    // Streams with no work for FineTune stay on the native Bluetooth path. Keep
+    // them in the mixer and track their route even while no HAL tap is needed.
+    private var nativePlayback: [pid_t: AudioApp] = [:]
+    private var metersVisible = false
+    private let isBluetoothOutput: (AudioDeviceID) -> Bool
+
     /// Factory for creating tap controllers. Overridable for testing.
     private let tapFactory: @MainActor (AudioApp, [String], String?) throws -> any ProcessTapControlling
 
@@ -179,6 +185,7 @@ final class AudioEngine {
         processMonitor: (any AudioProcessMonitoring)? = nil,
         deviceVolumeMonitor: (any DeviceVolumeProviding)? = nil,
         tapFactory: (@MainActor (AudioApp, [String], String?) throws -> any ProcessTapControlling)? = nil,
+        isBluetooth: ((AudioDeviceID) -> Bool)? = nil,
         isAlive: ((AudioDeviceID) -> Bool)? = nil,
         startMonitorsAutomatically: Bool = true
     ) {
@@ -188,6 +195,7 @@ final class AudioEngine {
         self.appListCoordinator = AppListCoordinator(settingsManager: manager)
         self.autoEQProfileManager = autoEQProfileManager
         self.volumeState = VolumeState(settingsManager: manager)
+        self.isBluetoothOutput = isBluetooth ?? { $0.isBluetoothDevice() }
         self.isAliveCheck = isAlive ?? { $0.isDeviceAlive() }
 
         // If a custom deviceProvider is given, use it directly.
@@ -319,6 +327,9 @@ final class AudioEngine {
         deviceVolumeMonitor.onVolumeChanged = { [weak self] deviceID, newVolume in
             guard let self else { return }
             guard let deviceUID = self.deviceMonitor.outputDevices.first(where: { $0.id == deviceID })?.uid else { return }
+            if self.outputVolumeBackend(for: deviceID) != .hardware {
+                self.activateNativeStreams(on: deviceUID)
+            }
             let loudnessEnabled = self.settingsManager.appSettings.loudnessCompensationEnabled
             for (_, tap) in self.taps {
                 if tap.currentDeviceUID == deviceUID {
@@ -338,6 +349,9 @@ final class AudioEngine {
         deviceVolumeMonitor.onMuteChanged = { [weak self] deviceID, isMuted in
             guard let self else { return }
             guard let deviceUID = self.deviceMonitor.outputDevices.first(where: { $0.id == deviceID })?.uid else { return }
+            if self.outputVolumeBackend(for: deviceID) != .hardware {
+                self.activateNativeStreams(on: deviceUID)
+            }
             for (_, tap) in self.taps {
                 if tap.currentDeviceUID == deviceUID {
                     tap.isDeviceMuted = isMuted
@@ -466,6 +480,7 @@ final class AudioEngine {
     /// then tears down the live tap so audio returns to natural volume.
     func ignoreApp(_ app: AudioApp) {
         appListCoordinator.recordIgnore(app)
+        nativePlayback.removeValue(forKey: app.id)
 
         if let tap = taps.removeValue(forKey: app.id) {
             tap.invalidate()
@@ -594,6 +609,8 @@ final class AudioEngine {
             tap.invalidate()
         }
         taps.removeAll()
+        nativePlayback.removeAll()
+        appliedPIDs.removeAll()
         logger.info("AudioEngine stopped")
     }
 
@@ -615,6 +632,7 @@ final class AudioEngine {
         settingsManager.resetAllSettings()
 
         // 2. Clear in-memory routing and tracking state
+        nativePlayback.removeAll()
         appliedPIDs.removeAll()
         appDeviceRouting.removeAll()
         followsDefault.removeAll()
@@ -663,6 +681,7 @@ final class AudioEngine {
 
     func setBoost(for app: AudioApp, to boost: BoostLevel) {
         volumeState.setBoost(for: app.id, to: boost, identifier: app.persistenceIdentifier)
+        activateIfNative(app)
         if let tap = taps[app.id] {
             tap.volume = effectiveVolume(for: app.id, deviceUIDs: tap.currentDeviceUIDs)
         }
@@ -740,6 +759,7 @@ final class AudioEngine {
 
     func setMute(for app: AudioApp, to muted: Bool) {
         volumeState.setMute(for: app.id, to: muted, identifier: app.persistenceIdentifier)
+        activateIfNative(app)
         taps[app.id]?.isMuted = muted
     }
 
@@ -749,6 +769,7 @@ final class AudioEngine {
 
     /// Update EQ settings for an app
     func setEQSettings(_ settings: EQSettings, for app: AudioApp) {
+        activateIfNative(app)
         guard let tap = taps[app.id] else { return }
         tap.updateEQSettings(settings)
         settingsManager.setEQSettings(settings, for: app.persistenceIdentifier)
@@ -798,12 +819,14 @@ final class AudioEngine {
     }
 
     func setLoudnessCompensationEnabled(_ enabled: Bool) {
+        if enabled { activateNativeStreams() }
         for tap in taps.values {
             tap.updateLoudnessCompensation(volume: effectiveLoudnessVolume(for: tap), enabled: enabled)
         }
     }
 
     func setLoudnessEqualizationEnabled(_ enabled: Bool) {
+        if enabled { activateNativeStreams() }
         var settings = LoudnessEqualizerSettings()
         settings.enabled = enabled
         for tap in taps.values {
@@ -813,6 +836,9 @@ final class AudioEngine {
 
     /// Apply AutoEQ profile to all taps currently routed to the given device.
     private func applyAutoEQToTaps(for deviceUID: String) {
+        if settingsManager.getAutoEQSelection(for: deviceUID)?.isEnabled == true {
+            activateNativeStreams(on: deviceUID)
+        }
         for tap in taps.values {
             guard tap.currentDeviceUID == deviceUID else { continue }
             applyAutoEQToTap(tap)
@@ -908,6 +934,12 @@ final class AudioEngine {
             // to guard against settings file corruption or incomplete prior writes
             settingsManager.setDeviceRouting(for: app.persistenceIdentifier, deviceUID: deviceUID)
 
+            if nativePlayback[app.id] != nil {
+                appDeviceRouting[app.id] = deviceUID
+                activateIfNative(app)
+                return
+            }
+
             // If transitioning from follows-default to explicit and tap has a stream-specific
             // source, refresh to mixdown so it won't go stale when the default changes later.
             if let tap = taps[app.id], tap.tapSourceDeviceUID != nil {
@@ -981,6 +1013,7 @@ final class AudioEngine {
         volumeState.setDeviceSelectionMode(for: app.id, to: mode, identifier: app.persistenceIdentifier)
 
         guard previousMode != mode else { return }
+        if mode == .multi { activateIfNative(app) }
 
         Task {
             await updateTapForCurrentMode(for: app)
@@ -1069,6 +1102,7 @@ final class AudioEngine {
             )
             try tap.activate(initial: initial)
             taps[app.id] = tap
+            nativePlayback.removeValue(forKey: app.id)
 
             // Catalog AutoEQ may not have been cached yet — kick off async resolve.
             if initial.autoEQProfile == nil {
@@ -1101,6 +1135,17 @@ final class AudioEngine {
         }
 
         for app in apps {
+            // A browser may replace its audio helper while keeping the parent PID.
+            if let previous = nativePlayback[app.id] {
+                if previous.persistenceIdentifier == app.persistenceIdentifier {
+                    nativePlayback[app.id] = app
+                } else {
+                    nativePlayback.removeValue(forKey: app.id)
+                    appliedPIDs.remove(app.id)
+                    appDeviceRouting.removeValue(forKey: app.id)
+                    followsDefault.remove(app.id)
+                }
+            }
             guard !appliedPIDs.contains(app.id) else { continue }
             guard !settingsManager.isIgnored(app.persistenceIdentifier) else { continue }
 
@@ -1192,7 +1237,13 @@ final class AudioEngine {
                 continue
             }
 
-            // Always create tap for audio apps (always-on strategy)
+            if taps[app.id] == nil, canPlayNatively(app, on: deviceUID) {
+                nativePlayback[app.id] = app
+                appliedPIDs.insert(app.id)
+                logger.info("Native Bluetooth playback for \(app.name)")
+                continue
+            }
+
             ensureTapExists(for: app, deviceUID: deviceUID)
 
             // Only mark as applied if tap was successfully created
@@ -1214,6 +1265,58 @@ final class AudioEngine {
         }
     }
 
+    // A player can keep running silent I/O for seconds after pause. Avoid
+    // claiming the Bluetooth output in the first place when playback is neutral.
+    private func canPlayNatively(_ app: AudioApp, on uid: String) -> Bool {
+        let identifier = app.persistenceIdentifier
+        guard !metersVisible, followsDefault.contains(app.id),
+              settingsManager.isFollowingDefault(for: identifier),
+              getDeviceSelectionMode(for: app) == .single,
+              uid == deviceVolumeMonitor.defaultDeviceUID,
+              let device = deviceMonitor.device(for: uid),
+              outputVolumeBackend(for: device.id) == .hardware, isBluetoothOutput(device.id),
+              getVolume(for: app) == 1, getBoost(for: app) == .x1, !getMute(for: app),
+              !settingsManager.appSettings.loudnessCompensationEnabled,
+              !settingsManager.appSettings.loudnessEqualizationEnabled,
+              settingsManager.getAutoEQSelection(for: uid)?.isEnabled != true else { return false }
+        let eq = settingsManager.getEQSettings(for: identifier)
+        return !eq.isEnabled || eq.bandGains.allSatisfy { $0 == 0 }
+    }
+
+    private func activateIfNative(_ app: AudioApp) {
+        guard nativePlayback[app.id] != nil, let uid = appDeviceRouting[app.id] else { return }
+        ensureTapExists(for: app, deviceUID: uid)
+        if taps[app.id] == nil { appliedPIDs.remove(app.id) }
+    }
+
+    private func activateNativeStreams(on uid: String? = nil) {
+        for app in nativePlayback.values where uid == nil || appDeviceRouting[app.id] == uid {
+            activateIfNative(app)
+        }
+    }
+
+    // The menu is the only consumer of VU levels. Restore direct playback
+    // after metering, provided the user didn't enable processing or pin a route.
+    func setMetersVisible(_ visible: Bool) {
+        metersVisible = visible
+        if visible {
+            activateNativeStreams()
+        } else {
+            for tap in taps.values { restoreNativePlaybackIfPossible(tap) }
+        }
+    }
+
+    private func restoreNativePlaybackIfPossible(_ tap: any ProcessTapControlling) {
+        let app = tap.app
+        guard taps[app.id] === tap, let uid = handoffOutput(for: tap),
+              appDeviceRouting[app.id] == uid, canPlayNatively(app, on: uid),
+              apps.contains(where: { $0.id == app.id }) else { return }
+        pendingCleanup.removeValue(forKey: app.id)?.cancel()
+        taps.removeValue(forKey: app.id)
+        nativePlayback[app.id] = app
+        tap.invalidate()
+    }
+
     private func ensureTapExists(for app: AudioApp, deviceUID: String) {
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
@@ -1230,6 +1333,7 @@ final class AudioEngine {
             )
             try tap.activate(initial: initial)
             taps[app.id] = tap
+            nativePlayback.removeValue(forKey: app.id)
 
             // Catalog AutoEQ may not have been cached yet — kick off async resolve.
             // Imported profiles always hit the synchronous path above.
@@ -1315,6 +1419,12 @@ final class AudioEngine {
             appDeviceRouting[pid] = targetUID
         }
 
+        // Install the destination gain before starting a new software-backed
+        // tap. A process can disappear briefly during a device disconnect.
+        for app in nativePlayback.values where !canPlayNatively(app, on: targetUID) {
+            activateIfNative(app)
+        }
+
         var tapsToSwitch: [(app: AudioApp, tap: any ProcessTapControlling)] = []
         for app in apps {
             guard followsDefault.contains(app.id), let tap = taps[app.id] else { continue }
@@ -1329,6 +1439,7 @@ final class AudioEngine {
                     try await tap.switchDevice(to: targetUID, preferredTapSourceDeviceUID: preferredTapSourceUID)
                     self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: [targetUID])
                     self.applyAutoEQToTap(tap)
+                    self.restoreNativePlaybackIfPossible(tap)
                 } catch {
                     self.logger.error("Failed to switch \(app.name) to \(targetUID): \(error.localizedDescription)")
                 }
@@ -1820,6 +1931,10 @@ final class AudioEngine {
     private func cleanupStaleTaps() {
         let activePIDs = Set(apps.map { $0.id })
         let stalePIDs = Set(taps.keys).subtracting(activePIDs)
+        for pid in nativePlayback.keys where !activePIDs.contains(pid) {
+            nativePlayback.removeValue(forKey: pid)
+            appDeviceRouting.removeValue(forKey: pid)
+        }
 
         // Cancel cleanup for PIDs that reappeared — but only if bundleID matches.
         // PID reuse by a different app should not rescue the old tap.
