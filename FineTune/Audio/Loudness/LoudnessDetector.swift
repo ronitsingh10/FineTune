@@ -13,7 +13,7 @@ final class LoudnessDetector: @unchecked Sendable {
     private var settings: LoudnessEqualizerSettings
     private var sampleRate: Float
 
-    // Ring buffer (stores squared samples)
+    // Ring buffer of K-weighted power, one value per frame
     private var ringBuffer: [Float]
     private var writeIndex: Int = 0
     private var hopCounter: Int = 0
@@ -62,9 +62,13 @@ final class LoudnessDetector: @unchecked Sendable {
     /// hop boundary is reached, otherwise returns nil.
     /// RT-safe: no allocations, no logging, no ObjC.
     func ingest(weightedSample: Float) -> Float? {
-        // Update running sum: subtract old squared value, store new squared value, add it
+        ingest(weightedPower: weightedSample * weightedSample)
+    }
+
+    /// Advance the analysis window once per frame, regardless of channel count.
+    func ingest(weightedPower: Float) -> Float? {
         runningSquareSum -= ringBuffer[writeIndex]
-        ringBuffer[writeIndex] = weightedSample * weightedSample
+        ringBuffer[writeIndex] = weightedPower
         runningSquareSum += ringBuffer[writeIndex]
 
         writeIndex += 1

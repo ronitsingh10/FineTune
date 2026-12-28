@@ -393,6 +393,38 @@ struct LoudnessEqualizerTests {
                 "Left/right ratio should remain 2:1 after loudness processing; got \(ratio)")
     }
 
+    @Test("Reversing right-channel polarity preserves stereo loudness gain")
+    func loudnessEqualizerIgnoresChannelPolarity() {
+        let sampleRate = 48_000
+        let frameCount = sampleRate
+
+        func leftPeak(rightPolarity: Float) -> Float {
+            let equalizer = LoudnessEqualizer(
+                settings: LoudnessEqualizerSettings(enabled: true),
+                sampleRate: Float(sampleRate)
+            )
+            var samples = [Float](repeating: 0, count: frameCount * 2)
+            for frame in 0..<frameCount {
+                let tone = Float(sin(2 * Double.pi * 1_000 * Double(frame) / Double(sampleRate)))
+                samples[2 * frame] = 0.80 * tone
+                samples[2 * frame + 1] = rightPolarity * 0.72 * tone
+            }
+            samples.withUnsafeMutableBufferPointer { buffer in
+                let data = buffer.baseAddress!
+                equalizer.process(input: data, output: data, frameCount: frameCount, channelCount: 2)
+            }
+
+            // Compare the unchanged left channel after the detector has filled its window.
+            let lastHop = (frameCount - sampleRate / 10)..<frameCount
+            return lastHop.lazy.map { abs(samples[2 * $0]) }.max() ?? 0
+        }
+
+        let normal = leftPeak(rightPolarity: 1)
+        let inverted = leftPeak(rightPolarity: -1)
+        #expect(normal > 0)
+        #expect(abs(normal - inverted) < 0.001, "Left peaks were \(normal) and \(inverted)")
+    }
+
     @Test("Disabled equalizer is unity passthrough for interleaved stereo buffers")
     func disabledEqualizerPassesThroughUnchanged() {
         let settings = LoudnessEqualizerSettings()
