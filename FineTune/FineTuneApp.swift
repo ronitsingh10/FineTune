@@ -10,12 +10,15 @@ private let logger = Logger(subsystem: "com.finetuneapp.FineTune", category: "Ap
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     var audioEngine: AudioEngine?
+    /// Kept for the app's lifetime: URL actions such as an EQ fade keep running after handleURL returns.
+    private var urlHandler: URLHandler?
 
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let audioEngine = audioEngine else {
             return
         }
-        let urlHandler = URLHandler(audioEngine: audioEngine)
+        let urlHandler = self.urlHandler ?? URLHandler(audioEngine: audioEngine)
+        self.urlHandler = urlHandler
 
         for url in urls {
             urlHandler.handleURL(url)
