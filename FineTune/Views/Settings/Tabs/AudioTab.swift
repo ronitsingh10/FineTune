@@ -72,6 +72,16 @@ struct AudioTab: View {
                     .controlSize(.small)
                     .labelsHidden()
             }
+            SettingsRowDivider()
+            SettingsRow(
+                "Allow Apps to Change EQ",
+                description: "Let other apps and scripts set an app's EQ via finetune://set-eq"
+            ) {
+                Toggle("", isOn: $settings.appSettings.externalEQControlEnabled)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .labelsHidden()
+            }
         }
     }
 

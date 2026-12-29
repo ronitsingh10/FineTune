@@ -316,4 +316,15 @@ struct URLHandlerSetEQTests {
         #expect(presets.count == 1)
         #expect(presets.first?.settings.bandGains == [0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
     }
+
+    @Test("nothing changes while \"Allow Apps to Change EQ\" is off")
+    func externalControlOff() {
+        let engine = makeEngine()
+        var app = engine.settingsManager.appSettings
+        app.externalEQControlEnabled = false
+        engine.settingsManager.appSettings = app
+        send(engine, [("app", appID), ("gains", gainsString), ("name", "Rock")])
+        #expect(engine.calls.isEmpty)
+        #expect(engine.settingsManager.getUserPresets().isEmpty)
+    }
 }

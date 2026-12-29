@@ -307,9 +307,14 @@ final class URLHandler {
     /// enabled: optional; when absent the app's current on/off state is kept, so turning EQ off
     ///          by hand is not undone by the next command. fade: optional, ms (0-5000), default 0.
     /// A fade stops as soon as someone else (the user's slider) changes the curve.
+    /// Ignored while Settings > Audio > "Allow Apps to Change EQ" is off.
     /// name: optional; keeps a user preset of that name with these gains, so the panel shows
     ///       the name instead of "Custom" (created or updated as needed).
     private func handleSetEQ(queryItems: [URLQueryItem]) {
+        guard audioEngine.settingsManager.appSettings.externalEQControlEnabled else {
+            logger.info("set-eq: ignored, \"Allow Apps to Change EQ\" is off")
+            return
+        }
         func value(_ name: String) -> String? { queryItems.first(where: { $0.name == name })?.value }
 
         guard let identifier = value("app"), !identifier.isEmpty else {
