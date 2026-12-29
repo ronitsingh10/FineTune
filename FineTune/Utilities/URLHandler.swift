@@ -16,6 +16,10 @@ protocol URLHandlerEngine {
     func setVolumeForInactive(identifier: String, to volume: Float)
     func setMuteForInactive(identifier: String, to muted: Bool)
     func getMuteForInactive(identifier: String) -> Bool
+    func setEQSettings(_ settings: EQSettings, for app: AudioApp)
+    func getEQSettings(for app: AudioApp) -> EQSettings
+    func setEQSettingsForInactive(_ settings: EQSettings, identifier: String)
+    func getEQSettingsForInactive(identifier: String) -> EQSettings
 }
 
 /// Handles URL scheme actions for FineTune (finetune://...)
@@ -23,6 +27,8 @@ protocol URLHandlerEngine {
 final class URLHandler {
     private let audioEngine: any URLHandlerEngine
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "URLHandler")
+    /// Running EQ fades, keyed by app identifier, so a new command cancels the previous fade.
+    private var eqFadeTasks: [String: Task<Void, Never>] = [:]
 
     init(audioEngine: any URLHandlerEngine) {
         self.audioEngine = audioEngine
@@ -51,6 +57,9 @@ final class URLHandler {
             handleSetMute(queryItems: queryItems)
         case "toggle-mute":
             handleToggleMute(queryItems: queryItems)
+        // EQ actions
+        case "set-eq":
+            handleSetEQ(queryItems: queryItems)
         // Other actions
         case "set-device":
             handleSetDevice(queryItems: queryItems)
@@ -286,6 +295,130 @@ final class URLHandler {
                 }
             }
         }
+    }
+
+    // MARK: - EQ Actions
+
+    /// Set the EQ of one app, optionally fading from the current curve.
+    /// URL format: finetune://set-eq?app=com.a&gains=0,1,0,-2,-1,0,2,3,2,1&fade=1000
+    ///         or: finetune://set-eq?app=com.a&preset=acoustic&enabled=true
+    /// gains: 10 comma-separated dB values (31 Hz ... 16 kHz), clamped to +-12 dB.
+    /// preset: an EQPreset raw value (flat, rock, acoustic, ...); ignored when gains is given.
+    /// enabled: optional; when absent the app's current on/off state is kept, so turning EQ off
+    ///          by hand is not undone by the next command. fade: optional, ms (0-5000), default 0.
+    /// A fade stops as soon as someone else (the user's slider) changes the curve.
+    /// name: optional; keeps a user preset of that name with these gains, so the panel shows
+    ///       the name instead of "Custom" (created or updated as needed).
+    private func handleSetEQ(queryItems: [URLQueryItem]) {
+        func value(_ name: String) -> String? { queryItems.first(where: { $0.name == name })?.value }
+
+        guard let identifier = value("app"), !identifier.isEmpty else {
+            logger.error("set-eq: missing app parameter")
+            return
+        }
+
+        var target: EQSettings
+        if let gainsString = value("gains") {
+            let parts = gainsString.split(separator: ",", omittingEmptySubsequences: false).map { Float($0.trimmingCharacters(in: .whitespaces)) }
+            guard parts.count == EQSettings.bandCount, parts.allSatisfy({ $0 != nil && $0!.isFinite }) else {
+                logger.error("set-eq: gains must be \(EQSettings.bandCount) comma-separated numbers")
+                return
+            }
+            target = EQSettings(bandGains: parts.map { $0! })
+            target.bandGains = target.clampedGains
+        } else if let presetName = value("preset") {
+            guard let preset = EQPreset(rawValue: presetName) else {
+                logger.error("set-eq: unknown preset '\(presetName)'")
+                return
+            }
+            target = preset.settings
+        } else {
+            logger.error("set-eq: give gains or preset")
+            return
+        }
+
+        if let name = value("name")?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            syncUserPreset(named: name, to: target)
+        }
+
+        let app = findApp(by: identifier)
+        let start = app.map { audioEngine.getEQSettings(for: $0) }
+            ?? audioEngine.getEQSettingsForInactive(identifier: identifier)
+
+        if let enabledString = value("enabled") {
+            guard let enabled = parseBool(enabledString) else {
+                logger.error("set-eq: invalid enabled value '\(enabledString)'")
+                return
+            }
+            target.isEnabled = enabled
+        } else {
+            target.isEnabled = start.isEnabled
+        }
+
+        let fadeMs = min(5000, max(0, Int(value("fade") ?? "0") ?? 0))
+
+        eqFadeTasks[identifier]?.cancel()
+        eqFadeTasks[identifier] = nil
+
+        guard let app else {
+            // Not playing right now: store it so it applies when the app starts audio.
+            audioEngine.setEQSettingsForInactive(target, identifier: identifier)
+            logger.info("set-eq: stored EQ for inactive app '\(identifier)'")
+            return
+        }
+
+        // Fading only makes sense when EQ is on before and after.
+        guard fadeMs > 0, start.isEnabled, target.isEnabled else {
+            audioEngine.setEQSettings(target, for: app)
+            // The live call only saves when the app's audio tap exists; persist it either way.
+            audioEngine.setEQSettingsForInactive(target, identifier: identifier)
+            logger.info("set-eq: applied EQ to \(app.name)")
+            return
+        }
+
+        let steps = max(1, fadeMs / 50)
+        let from = start.clampedGains
+        let to = target.bandGains
+        eqFadeTasks[identifier] = Task { @MainActor [weak self] in
+            var lastSeen = start
+            for step in 1...steps {
+                if Task.isCancelled { return }
+                guard let self else { return }
+                // The app may have stopped meanwhile: keep the target for when it plays again.
+                guard let current = self.findApp(by: identifier) else {
+                    self.audioEngine.setEQSettingsForInactive(target, identifier: identifier)
+                    self.eqFadeTasks[identifier] = nil
+                    return
+                }
+                // Someone else changed the curve (the user's slider or EQ switch): they win.
+                guard self.audioEngine.getEQSettings(for: current) == lastSeen else {
+                    self.logger.info("set-eq: fade stopped, EQ changed by the user")
+                    self.eqFadeTasks[identifier] = nil
+                    return
+                }
+                var frame = target
+                if step < steps {
+                    let t = Float(step) / Float(steps)
+                    frame.bandGains = zip(from, to).map { $0 + ($1 - $0) * t }
+                }
+                self.audioEngine.setEQSettings(frame, for: current)
+                lastSeen = self.audioEngine.getEQSettings(for: current)
+                if step < steps { try? await Task.sleep(for: .milliseconds(50)) }
+            }
+            self?.audioEngine.setEQSettingsForInactive(target, identifier: identifier)
+            self?.eqFadeTasks[identifier] = nil
+        }
+        logger.info("set-eq: fading EQ of \(app.name) over \(fadeMs) ms")
+    }
+
+    /// Makes sure a user preset called `name` holds exactly `target`'s gains.
+    private func syncUserPreset(named name: String, to target: EQSettings) {
+        let settingsManager = audioEngine.settingsManager
+        if let existing = settingsManager.getUserPresets().first(where: { $0.name == name }) {
+            guard existing.settings.bandGains != target.bandGains else { return }
+            settingsManager.deleteUserPreset(id: existing.id)
+        }
+        settingsManager.createUserPreset(name: name, settings: target)
     }
 
     // MARK: - Helpers
