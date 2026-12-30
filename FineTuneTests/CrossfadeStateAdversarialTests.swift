@@ -365,32 +365,22 @@ struct CrossfadeProgressTests {
 @Suite("CrossfadeState — Idle Phase Multipliers (Adversarial)")
 struct CrossfadeIdleTests {
 
-    @Test("Idle with progress >= 1.0: primary=0, secondary=1 (post-crossfade window)")
-    func idlePostCrossfadeWindow() {
-        // This state occurs between the audio thread detecting progress >= 1.0
-        // and the main thread calling complete(). The multipliers should reflect
-        // "crossfade done, secondary is promoted."
+    @Test("A late progress write cannot mute the promoted primary",
+          arguments: [Float(0), 0.5, 1])
+    func idleAfterPromotion(lateProgress: Float) {
         var state = CrossfadeState()
-        state.progress = 1.0
-        // Phase is idle (default), but progress indicates crossfade was completed
+        state.beginWarmup()
+        state.totalSamples = 2400
+        state.beginCrossfading()
+        _ = state.updateProgress(samples: 2560)
+        #expect(abs(state.primaryMultiplier) < 1e-6)
 
-        #expect(state.primaryMultiplier == 0.0,
-                "Post-crossfade idle with progress=1: primary should be 0")
-        #expect(state.secondaryMultiplier == 1.0,
-                "Post-crossfade idle with progress=1: secondary should be 1")
-    }
-
-    @Test("Idle with progress < 1.0: primary=1, secondary=1 (normal idle)")
-    func idleNormalState() {
-        var state = CrossfadeState()
-        state.progress = 0.0
-        #expect(state.primaryMultiplier == 1.0)
-        #expect(state.secondaryMultiplier == 1.0)
-
-        state.progress = 0.5
-        #expect(state.primaryMultiplier == 1.0,
-                "Idle with progress < 1.0 should have primary=1")
-        #expect(state.secondaryMultiplier == 1.0)
+        state.complete()
+        // Model a secondary callback that passed the phase check before complete().
+        state.progress = lateProgress
+        #expect(state.phase == .idle)
+        #expect(state.primaryMultiplier == 1)
+        #expect(state.secondaryMultiplier == 1)
     }
 
     @Test("minimumWarmupSamples is a reasonable value")
