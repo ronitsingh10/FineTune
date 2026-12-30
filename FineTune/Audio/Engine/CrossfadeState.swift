@@ -115,9 +115,9 @@ nonisolated struct CrossfadeState: @unchecked Sendable {
     @inline(__always)
     var primaryMultiplier: Float {
         switch phase {
-        case .idle:
-            return progress >= 1.0 ? 0.0 : 1.0
-        case .warmingUp:
+        case .idle, .warmingUp:
+            // Only an active fade can attenuate the primary. A secondary callback
+            // can publish stale progress after promotion and the reset in complete().
             return 1.0
         case .crossfading:
             return cos(progress * .pi / 2.0)

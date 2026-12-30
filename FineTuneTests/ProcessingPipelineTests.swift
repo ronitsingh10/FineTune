@@ -139,6 +139,27 @@ private func loadRepositorySource(_ relativePath: String) throws -> String {
 @Suite("ProcessTapController — Buffer Mapping")
 struct BufferMappingTests {
 
+    @Test("Promoted tap passes stereo audio despite a late crossfade progress write")
+    func promotedTapRemainsAudible() {
+        var state = CrossfadeState()
+        state.beginWarmup()
+        state.totalSamples = 2400
+        state.beginCrossfading()
+        _ = state.updateProgress(samples: 2560)
+        state.complete()
+        state.progress = 1
+
+        let input = TestABL(buffers: [(channels: 2, frames: 512)])
+        let output = TestABL(buffers: [(channels: 2, frames: 512)])
+        fill(input, bufferIndex: 0, value: 0.25)
+        var volume: Float = 1
+        processWithDefaults(input: input, output: output,
+                            crossfadeMultiplier: state.primaryMultiplier, currentVol: &volume)
+
+        let samples = UnsafeBufferPointer(start: output.data(at: 0), count: output.sampleCount(at: 0))
+        #expect(samples.allSatisfy { $0 == 0.25 })
+    }
+
     @Test("Stereo 2ch buffer: direct 1:1 mapping preserves signal")
     func stereoDirectMapping() {
         let frames = 512
