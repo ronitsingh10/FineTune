@@ -1048,33 +1048,86 @@ final class AudioEngine {
         }
     }
 
+    /// Creates, configures, and activates a tap for `app` on `deviceUIDs` without
+    /// modifying `taps`. Callers decide whether to insert or replace the entry.
+    private func createAndActivateTap(for app: AudioApp, deviceUIDs: [String]) throws -> any ProcessTapControlling {
+        let preferredTapSourceUID = preferredTapSourceDeviceUID(
+            forOutputUIDs: deviceUIDs,
+            isFollowsDefault: followsDefault.contains(app.id)
+        )
+        let tap = try tapFactory(app, deviceUIDs, preferredTapSourceUID)
+        applyTapOutputState(to: tap, for: app.id, deviceUIDs: deviceUIDs)
+
+        let initial = tapInitialState(
+            forApp: app,
+            primaryDeviceUID: deviceUIDs[0],
+            deviceVolume: tap.currentDeviceVolume
+        )
+        try tap.activate(initial: initial)
+
+        // Catalog AutoEQ may not have been cached yet — kick off async resolve.
+        // Imported profiles always hit the synchronous path above.
+        if initial.autoEQProfile == nil {
+            applyAutoEQToTap(tap)
+        }
+
+        return tap
+    }
+
     /// Creates a tap with the specified device UIDs
     private func ensureTapWithDevices(for app: AudioApp, deviceUIDs: [String]) {
         guard !deviceUIDs.isEmpty else { return }
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
 
-        let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: deviceUIDs, isFollowsDefault: followsDefault.contains(app.id))
         do {
-            let tap = try tapFactory(app, deviceUIDs, preferredTapSourceUID)
-            applyTapOutputState(to: tap, for: app.id, deviceUIDs: deviceUIDs)
-
-            let initial = tapInitialState(
-                forApp: app,
-                primaryDeviceUID: deviceUIDs[0],
-                deviceVolume: tap.currentDeviceVolume
-            )
-            try tap.activate(initial: initial)
-            taps[app.id] = tap
-
-            // Catalog AutoEQ may not have been cached yet — kick off async resolve.
-            if initial.autoEQProfile == nil {
-                applyAutoEQToTap(tap)
-            }
-
+            taps[app.id] = try createAndActivateTap(for: app, deviceUIDs: deviceUIDs)
             logger.debug("Created tap for \(app.name) on \(deviceUIDs.count) device(s)")
         } catch {
             logger.error("Failed to create tap for \(app.name): \(error.localizedDescription)")
+        }
+    }
+
+    /// Resolves the output device UIDs to use when replacing an existing tap.
+    private func targetDeviceUIDs(for app: AudioApp, replacing existingTap: any ProcessTapControlling) -> [String] {
+        if followsDefault.contains(app.id),
+           volumeState.getDeviceSelectionMode(for: app.id) == .single,
+           let currentRouting = appDeviceRouting[app.id] ?? deviceVolumeMonitor.defaultDeviceUID {
+            return [currentRouting]
+        }
+        if !existingTap.currentDeviceUIDs.isEmpty {
+            return existingTap.currentDeviceUIDs
+        }
+        if let currentRouting = appDeviceRouting[app.id] ?? deviceVolumeMonitor.defaultDeviceUID {
+            return [currentRouting]
+        }
+        return []
+    }
+
+    /// Replaces an existing tap when a grouped parent app (e.g. Terminal or a browser)
+    /// gains a new child audio process AudioObjectID that the existing CATapDescription
+    /// does not capture. Activates the replacement before invalidating the old tap so
+    /// sibling child processes never experience an unmuted gap.
+    private func refreshTapIfProcessListChanged(for app: AudioApp) {
+        guard let existingTap = taps[app.id] else { return }
+        guard existingTap.app.bundleID == app.bundleID else { return }
+
+        let tappedIDs = Set(existingTap.app.processObjectIDs)
+        let currentIDs = Set(app.processObjectIDs)
+        guard !currentIDs.isSubset(of: tappedIDs) else { return }
+
+        let deviceUIDs = targetDeviceUIDs(for: app, replacing: existingTap)
+        guard !deviceUIDs.isEmpty else { return }
+        guard permission.status == .authorized else { return }
+
+        do {
+            let newTap = try createAndActivateTap(for: app, deviceUIDs: deviceUIDs)
+            taps[app.id] = newTap
+            existingTap.invalidate()
+            pendingCleanup.removeValue(forKey: app.id)?.cancel()
+            logger.info("Replaced tap for \(app.name) after process list changed: \(existingTap.app.processObjectIDs) → \(app.processObjectIDs)")
+        } catch {
+            logger.error("Failed to replace tap for \(app.name) after process list change: \(error.localizedDescription)")
         }
     }
 
@@ -1098,8 +1151,11 @@ final class AudioEngine {
         }
 
         for app in apps {
-            guard !appliedPIDs.contains(app.id) else { continue }
             guard !settingsManager.isIgnored(app.persistenceIdentifier) else { continue }
+            if appliedPIDs.contains(app.id) {
+                refreshTapIfProcessListChanged(for: app)
+                continue
+            }
 
             // Load saved device selection mode (single vs multi)
             let savedMode = volumeState.loadSavedDeviceSelectionMode(for: app.id, identifier: app.persistenceIdentifier)
@@ -1215,25 +1271,8 @@ final class AudioEngine {
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
 
-        let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: [deviceUID], isFollowsDefault: followsDefault.contains(app.id))
         do {
-            let tap = try tapFactory(app, [deviceUID], preferredTapSourceUID)
-            applyTapOutputState(to: tap, for: app.id, deviceUIDs: [deviceUID])
-
-            let initial = tapInitialState(
-                forApp: app,
-                primaryDeviceUID: deviceUID,
-                deviceVolume: tap.currentDeviceVolume
-            )
-            try tap.activate(initial: initial)
-            taps[app.id] = tap
-
-            // Catalog AutoEQ may not have been cached yet — kick off async resolve.
-            // Imported profiles always hit the synchronous path above.
-            if initial.autoEQProfile == nil {
-                applyAutoEQToTap(tap)
-            }
-
+            taps[app.id] = try createAndActivateTap(for: app, deviceUIDs: [deviceUID])
             logger.debug("Created tap for \(app.name)")
         } catch {
             logger.error("Failed to create tap for \(app.name): \(error.localizedDescription)")
