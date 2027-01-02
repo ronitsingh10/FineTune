@@ -58,10 +58,14 @@ final class RecordingProcessTapController: ProcessTapControlling {
     private(set) var currentDeviceUIDs: [String]
     var currentDeviceUID: String? { currentDeviceUIDs.first }
     var tapSourceDeviceUID: String? = nil
+    private(set) var refreshTapSourceCalls: [String?] = []
+    private(set) var switchDeviceCalls: [(deviceUID: String, preferredTapSource: String?)] = []
+    private(set) var updateDevicesCalls: [(deviceUIDs: [String], preferredTapSource: String?)] = []
 
-    init(app: AudioApp, deviceUIDs: [String]) {
+    init(app: AudioApp, deviceUIDs: [String], tapSourceDeviceUID: String? = nil) {
         self.app = app
         self.currentDeviceUIDs = deviceUIDs
+        self.tapSourceDeviceUID = tapSourceDeviceUID
     }
 
     func activate(initial: TapInitialState) throws {
@@ -94,16 +98,23 @@ final class RecordingProcessTapController: ProcessTapControlling {
 
     func switchDevice(to newDeviceUID: String, preferredTapSourceDeviceUID: String?, sourceDeviceDead: Bool) async throws {
         currentDeviceUIDs = [newDeviceUID]
+        tapSourceDeviceUID = preferredTapSourceDeviceUID
+        switchDeviceCalls.append((deviceUID: newDeviceUID, preferredTapSource: preferredTapSourceDeviceUID))
     }
 
     func updateDevices(to newDeviceUIDs: [String], preferredTapSourceDeviceUID: String?, sourceDeviceDead: Bool) async throws {
         currentDeviceUIDs = newDeviceUIDs
+        tapSourceDeviceUID = preferredTapSourceDeviceUID
+        updateDevicesCalls.append((deviceUIDs: newDeviceUIDs, preferredTapSource: preferredTapSourceDeviceUID))
     }
 
     func hasRecentAudioCallback(within seconds: Double) -> Bool { false }
     func isHealthCheckEligible(minActiveSeconds: Double) -> Bool { false }
 
-    func refreshTapSource(_ preferredDeviceUID: String?) async throws {}
+    func refreshTapSource(_ preferredDeviceUID: String?) async throws {
+        tapSourceDeviceUID = preferredDeviceUID
+        refreshTapSourceCalls.append(preferredDeviceUID)
+    }
 }
 
 // MARK: - Process monitor stub
@@ -511,5 +522,377 @@ struct RecordingProcessTapControllerContractTests {
         } else {
             Issue.record("activate() did not record an .activate event")
         }
+    }
+}
+
+// MARK: - Multichannel Default Tap Source Regression Tests (#508)
+
+@MainActor
+private struct MultichannelFixture {
+    let engine: AudioEngine
+    let settings: SettingsManager
+    let deviceMonitor: MockAudioDeviceMonitor
+    let deviceVolume: MockDeviceVolumeProviding
+    let app: AudioApp
+    let speakers2ch: AudioDevice
+    let solo2ch: AudioDevice
+    let studioDisplay8ch: AudioDevice
+    let blackHole16ch: AudioDevice
+    let scarlett20ch: AudioDevice
+    let lastTap: () -> RecordingProcessTapController?
+    let factorySources: () -> [String?]
+}
+
+@MainActor
+private func makeMultichannelFixture(initialDefaultUID: String) -> MultichannelFixture {
+    let tempDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
+    let settings = SettingsManager(directory: tempDir)
+
+    let deviceMonitor = MockAudioDeviceMonitor()
+    let speakers2ch = AudioDevice(
+        id: AudioDeviceID(101), uid: "uid-speakers-2ch", name: "MacBook Speakers",
+        icon: nil, supportsAutoEQ: false, outputChannelCount: 2
+    )
+    let solo2ch = AudioDevice(
+        id: AudioDeviceID(102), uid: "uid-scarlett-solo-2ch", name: "Scarlett Solo",
+        icon: nil, supportsAutoEQ: false, outputChannelCount: 2
+    )
+    let studioDisplay8ch = AudioDevice(
+        id: AudioDeviceID(103), uid: "uid-studio-display-8ch", name: "Studio Display Speakers",
+        icon: nil, supportsAutoEQ: false, outputChannelCount: 8
+    )
+    let blackHole16ch = AudioDevice(
+        id: AudioDeviceID(104), uid: "uid-blackhole-16ch", name: "BlackHole 16ch",
+        icon: nil, supportsAutoEQ: false, outputChannelCount: 16
+    )
+    let scarlett20ch = AudioDevice(
+        id: AudioDeviceID(105), uid: "uid-scarlett-18i20-20ch", name: "Scarlett 18i20",
+        icon: nil, supportsAutoEQ: false, outputChannelCount: 20
+    )
+    for device in [speakers2ch, solo2ch, studioDisplay8ch, blackHole16ch, scarlett20ch] {
+        deviceMonitor.addOutputDevice(device)
+    }
+
+    let mockVolume = MockDeviceVolumeProviding(deviceMonitor: deviceMonitor)
+    mockVolume.defaultDeviceUID = initialDefaultUID
+    if let initialDevice = deviceMonitor.device(for: initialDefaultUID) {
+        mockVolume.defaultDeviceID = initialDevice.id
+    }
+
+    let app = AudioApp(
+        id: 54321,
+        processObjectIDs: [],
+        name: "Spotify",
+        icon: NSImage(),
+        bundleID: "com.spotify.client"
+    )
+    let processMonitor = StubProcessMonitor()
+    processMonitor.activeApps = [app]
+
+    let box = TapBox()
+    let sourceRecorder = TapSourceRecorder()
+
+    let permission = AudioRecordingPermission()
+    permission.status = .authorized
+
+    let engine = AudioEngine(
+        permission: permission,
+        settingsManager: settings,
+        autoEQProfileManager: AutoEQProfileManager(),
+        deviceProvider: deviceMonitor,
+        processMonitor: processMonitor,
+        deviceVolumeMonitor: mockVolume,
+        tapFactory: { app, uids, preferredSource in
+            sourceRecorder.sources.append(preferredSource)
+            let tap = RecordingProcessTapController(
+                app: app,
+                deviceUIDs: uids,
+                tapSourceDeviceUID: preferredSource
+            )
+            box.last = tap
+            return tap
+        },
+        isAlive: { _ in true },
+        startMonitorsAutomatically: false
+    )
+
+    return MultichannelFixture(
+        engine: engine,
+        settings: settings,
+        deviceMonitor: deviceMonitor,
+        deviceVolume: mockVolume,
+        app: app,
+        speakers2ch: speakers2ch,
+        solo2ch: solo2ch,
+        studioDisplay8ch: studioDisplay8ch,
+        blackHole16ch: blackHole16ch,
+        scarlett20ch: scarlett20ch,
+        lastTap: { box.last },
+        factorySources: { sourceRecorder.sources }
+    )
+}
+
+@MainActor
+private final class TapSourceRecorder {
+    var sources: [String?] = []
+}
+
+@MainActor
+private func waitForCondition(
+    timeoutIterations: Int = 50,
+    _ condition: @MainActor () -> Bool
+) async {
+    for _ in 0..<timeoutIterations {
+        if condition() { return }
+        await Task.yield()
+    }
+}
+
+@Suite("AudioEngine — Multichannel default tap source (#508)")
+@MainActor
+struct AudioEngineMultichannelTapSourceTests {
+
+    @Test("Explicitly-routed app on 2ch target uses stream-specific tap when default is 8ch Studio Display")
+    func explicitTwoChannelTargetWith8chDefault() throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-studio-display-8ch")
+
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.solo2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.currentDeviceUID == fix.solo2ch.uid)
+        #expect(fix.factorySources() == [fix.studioDisplay8ch.uid])
+        #expect(tap.tapSourceDeviceUID == fix.studioDisplay8ch.uid)
+    }
+
+    @Test("Explicitly-routed app on 20ch Scarlett uses stream-specific tap when default is 16ch BlackHole")
+    func explicit20chTargetWith16chDefault() throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-blackhole-16ch")
+
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.scarlett20ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.currentDeviceUID == fix.scarlett20ch.uid)
+        #expect(tap.tapSourceDeviceUID == fix.blackHole16ch.uid)
+    }
+
+    @Test("Explicitly-routed app keeps stereo mixdown (nil) when default is 2ch")
+    func explicitTargetWith2chDefaultUsesStereoMixdown() throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.scarlett20ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.currentDeviceUID == fix.scarlett20ch.uid)
+        #expect(tap.tapSourceDeviceUID == nil)
+    }
+
+    @Test("Switching system default 2ch -> 8ch -> 16ch -> 2ch refreshes explicitly-routed tap even with no followsDefault apps")
+    func defaultSwitchRefreshesExplicitTapSource() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.solo2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        // 2ch -> 8ch via macOS System Settings callback
+        fix.deviceVolume.defaultDeviceUID = fix.studioDisplay8ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.studioDisplay8ch.uid)
+        await waitForCondition { tap.refreshTapSourceCalls.count == 1 }
+        #expect(tap.tapSourceDeviceUID == fix.studioDisplay8ch.uid)
+
+        // 8ch -> 16ch
+        fix.deviceVolume.defaultDeviceUID = fix.blackHole16ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.blackHole16ch.uid)
+        await waitForCondition { tap.refreshTapSourceCalls.count == 2 }
+        #expect(tap.tapSourceDeviceUID == fix.blackHole16ch.uid)
+
+        // 16ch -> 2ch
+        fix.deviceVolume.defaultDeviceUID = fix.speakers2ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.speakers2ch.uid)
+        await waitForCondition { tap.refreshTapSourceCalls.count == 3 }
+        #expect(tap.tapSourceDeviceUID == nil)
+        #expect(tap.refreshTapSourceCalls == [fix.studioDisplay8ch.uid, fix.blackHole16ch.uid, nil])
+    }
+
+    @Test("Changing system default via FineTune UI setDefaultOutputDevice refreshes explicitly-routed taps even while HAL defaultDeviceUID is still stale")
+    func setDefaultOutputDeviceRefreshesExplicitTap() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.solo2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        // Intentionally do NOT pre-set fix.deviceVolume.defaultDeviceUID: in production
+        // setDefaultDevice updates defaultDeviceUID asynchronously via HAL callback.
+        let changed = fix.engine.setDefaultOutputDevice(fix.scarlett20ch.id)
+        #expect(changed)
+
+        await waitForCondition { tap.refreshTapSourceCalls.count == 1 }
+        #expect(tap.tapSourceDeviceUID == fix.scarlett20ch.uid)
+    }
+
+    @Test("Pinning a follows-default app to the same 20ch device keeps its stream-specific tap source")
+    func pinFollowsDefaultOn20chKeepsStreamTap() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-scarlett-18i20-20ch")
+        fix.engine.setDevice(for: fix.app, deviceUID: nil)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == fix.scarlett20ch.uid)
+
+        // Pin explicitly to the same 20ch device (still system default)
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.scarlett20ch.uid)
+        await Task.yield()
+        await Task.yield()
+
+        #expect(tap.tapSourceDeviceUID == fix.scarlett20ch.uid)
+        #expect(tap.refreshTapSourceCalls.isEmpty)
+    }
+
+    @Test("Pinning a follows-default app to the same 2ch device still transitions tap source to stereo mixdown")
+    func pinFollowsDefaultOn2chTransitionsToMixdown() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        fix.engine.setDevice(for: fix.app, deviceUID: nil)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == fix.speakers2ch.uid)
+
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.speakers2ch.uid)
+        await waitForCondition { tap.refreshTapSourceCalls.count == 1 }
+
+        #expect(tap.tapSourceDeviceUID == nil)
+        #expect(tap.refreshTapSourceCalls == [nil])
+    }
+
+    @Test("Multi-device routed app uses multichannel default as tap source and refreshes on default switch")
+    func multiDeviceAppRefreshesOnMultichannelDefault() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-studio-display-8ch")
+        fix.engine.setSelectedDeviceUIDs(for: fix.app, to: [fix.solo2ch.uid, fix.speakers2ch.uid])
+        fix.engine.setDeviceSelectionMode(for: fix.app, to: .multi)
+
+        await waitForCondition { fix.lastTap() != nil }
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == fix.studioDisplay8ch.uid)
+
+        fix.deviceVolume.defaultDeviceUID = fix.speakers2ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.speakers2ch.uid)
+        await waitForCondition { tap.refreshTapSourceCalls.count == 1 }
+        #expect(tap.tapSourceDeviceUID == nil)
+    }
+
+    @Test("Rapid back-to-back default flips (2ch -> 8ch -> 2ch) settle on the latest default without stale lock-in")
+    func rapidDefaultFlipsDoNotLockInStaleSource() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.solo2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        // Fire 2ch -> 8ch -> 2ch synchronously before any Task runs
+        fix.deviceVolume.defaultDeviceUID = fix.studioDisplay8ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.studioDisplay8ch.uid)
+        fix.deviceVolume.defaultDeviceUID = fix.speakers2ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.speakers2ch.uid)
+
+        for _ in 0..<20 { await Task.yield() }
+        #expect(tap.tapSourceDeviceUID == nil)
+    }
+
+    @Test("Disconnecting multichannel default updates explicit tap cleanly without racing already-switched fallback tap")
+    func disconnectMultichannelDefaultSwitchesWithoutRacing() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-studio-display-8ch")
+        // Priority: blackHole16ch > speakers2ch
+        fix.settings.setDevicePriorityOrder([
+            fix.studioDisplay8ch.uid,
+            fix.blackHole16ch.uid,
+            fix.speakers2ch.uid,
+            fix.solo2ch.uid,
+            fix.scarlett20ch.uid
+        ])
+        // App explicitly pinned to solo2ch while studioDisplay8ch is default
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.solo2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == fix.studioDisplay8ch.uid)
+
+        // Simulate studioDisplay8ch disconnecting while defaultDeviceUID is still stale on HAL
+        fix.deviceMonitor.removeOutputDevice(uid: fix.studioDisplay8ch.uid)
+        fix.deviceMonitor.onDeviceDisconnected?(fix.studioDisplay8ch.uid, fix.studioDisplay8ch.name)
+
+        await waitForCondition { tap.tapSourceDeviceUID == fix.blackHole16ch.uid }
+        #expect(tap.tapSourceDeviceUID == fix.blackHole16ch.uid)
+        #expect(tap.refreshTapSourceCalls == [fix.blackHole16ch.uid])
+    }
+
+    @Test("Reconnecting higher-priority multichannel device switches pinned app once with new multichannel tap source")
+    func reconnectHigherPriorityMultichannelDeviceDoesNotSelfCancel() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        // Remove scarlett20ch initially, persist pinning to scarlett20ch, and put scarlett20ch at top of priority
+        fix.settings.setDevicePriorityOrder([
+            fix.scarlett20ch.uid,
+            fix.speakers2ch.uid,
+            fix.solo2ch.uid
+        ])
+        fix.deviceMonitor.removeOutputDevice(uid: fix.scarlett20ch.uid)
+        // Start app on speakers2ch, then persist preference to scarlett20ch (simulating prior disconnect)
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.speakers2ch.uid)
+        fix.settings.setDeviceRouting(for: fix.app.persistenceIdentifier, deviceUID: fix.scarlett20ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.currentDeviceUID == fix.speakers2ch.uid)
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        // Reconnect scarlett20ch (which is also highest priority → becomes new default)
+        fix.deviceMonitor.addOutputDevice(fix.scarlett20ch)
+        fix.deviceMonitor.onDeviceConnected?(fix.scarlett20ch.uid, fix.scarlett20ch.name)
+
+        await waitForCondition { tap.currentDeviceUID == fix.scarlett20ch.uid }
+        for _ in 0..<10 { await Task.yield() }
+
+        #expect(tap.currentDeviceUID == fix.scarlett20ch.uid)
+        #expect(tap.tapSourceDeviceUID == fix.scarlett20ch.uid)
+        #expect(tap.switchDeviceCalls.count == 1)
+        #expect(tap.refreshTapSourceCalls.isEmpty)
+    }
+
+    @Test("Reconnecting higher-priority multichannel device that macOS already made default before debounce refreshes explicit taps")
+    func reconnectDeviceAlreadyDefaultRefreshesExplicitTap() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        fix.settings.setDevicePriorityOrder([
+            fix.studioDisplay8ch.uid,
+            fix.speakers2ch.uid,
+            fix.solo2ch.uid
+        ])
+        fix.deviceMonitor.removeOutputDevice(uid: fix.studioDisplay8ch.uid)
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.solo2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        // Simulate macOS switching default BEFORE 50ms device-list debounce adds studioDisplay8ch
+        fix.deviceVolume.defaultDeviceUID = fix.studioDisplay8ch.uid
+        fix.deviceVolume.onDefaultDeviceChanged?(fix.studioDisplay8ch.uid)
+        for _ in 0..<5 { await Task.yield() }
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        // Now device list refreshes and reports studioDisplay8ch connected
+        fix.deviceMonitor.addOutputDevice(fix.studioDisplay8ch)
+        fix.deviceMonitor.onDeviceConnected?(fix.studioDisplay8ch.uid, fix.studioDisplay8ch.name)
+
+        await waitForCondition { tap.tapSourceDeviceUID == fix.studioDisplay8ch.uid }
+        #expect(tap.tapSourceDeviceUID == fix.studioDisplay8ch.uid)
+    }
+
+    @Test("Switching explicit 2ch app to follows-default on the same 2ch device upgrades tap source from nil to defaultUID")
+    func explicitToFollowsDefaultOnSame2chDeviceRefreshesTapSource() async throws {
+        let fix = makeMultichannelFixture(initialDefaultUID: "uid-speakers-2ch")
+        fix.engine.setDevice(for: fix.app, deviceUID: fix.speakers2ch.uid)
+
+        let tap = try #require(fix.lastTap())
+        #expect(tap.tapSourceDeviceUID == nil)
+
+        fix.engine.setDevice(for: fix.app, deviceUID: nil)
+        await waitForCondition { tap.refreshTapSourceCalls.count == 1 }
+        #expect(tap.tapSourceDeviceUID == fix.speakers2ch.uid)
     }
 }

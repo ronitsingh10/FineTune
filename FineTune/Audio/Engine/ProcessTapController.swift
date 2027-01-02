@@ -70,6 +70,10 @@ final class ProcessTapController: ProcessTapControlling {
     private nonisolated(unsafe) var _primaryPreferredStereoRightChannel: Int = 1
     private nonisolated(unsafe) var _secondaryPreferredStereoLeftChannel: Int = 0
     private nonisolated(unsafe) var _secondaryPreferredStereoRightChannel: Int = 1
+    private nonisolated(unsafe) var _primarySourcePreferredStereoLeftChannel: Int = 0
+    private nonisolated(unsafe) var _primarySourcePreferredStereoRightChannel: Int = 1
+    private nonisolated(unsafe) var _secondarySourcePreferredStereoLeftChannel: Int = 0
+    private nonisolated(unsafe) var _secondarySourcePreferredStereoRightChannel: Int = 1
     /// Monotonic host tick of the last audio callback execution.
     private nonisolated(unsafe) var _lastRenderHostTime: UInt64 = 0
     /// Monotonic host tick of successful activation.
@@ -387,10 +391,19 @@ final class ProcessTapController: ProcessTapControlling {
         // Sub-tap drift comp must be OFF when the tap source and output share a clock domain:
         // Bluetooth (tap and output both follow the BT clock — enabling it makes the HAL insert/
         // delete a sample on the ~50ppm BT-vs-crystal offset every ~0.7s, the rhythmic call crackle)
-        // and virtual sources (burst delivery looks like drift). ON for wired/USB where the crystal
-        // domains genuinely differ. Defaults OFF on an unresolvable device (less wrong on unknown BT).
-        let isPrimaryBTOutput = audioDeviceID(for: plan.clockDeviceUID)?.isBluetoothDevice() ?? true
-        let tapDriftCompensation = !isTapSourceVirtual() && !isPrimaryBTOutput
+        // and virtual clock domains (burst delivery looks like drift). ON for cross-domain wired/USB
+        // outputs (including virtual multichannel default → USB hardware) where the clock domains
+        // genuinely differ. Defaults OFF on an unresolvable clock device (less wrong on unknown BT).
+        let clockDeviceID = audioDeviceID(for: plan.clockDeviceUID)
+        let isPrimaryBTOutput = clockDeviceID?.isBluetoothDevice() ?? true
+        let isClockDeviceVirtual = clockDeviceID?.isVirtualDevice() ?? false
+        let tapSourceMatchesClock = preferredTapSourceDeviceUID == plan.clockDeviceUID
+        let tapDriftCompensation = Self.shouldEnableTapDriftCompensation(
+            isTapSourceVirtual: isTapSourceVirtual(),
+            tapSourceMatchesClock: tapSourceMatchesClock,
+            isClockDeviceVirtual: isClockDeviceVirtual,
+            isPrimaryBTOutput: isPrimaryBTOutput
+        )
 
         return [
             kAudioAggregateDeviceNameKey: name,
@@ -410,6 +423,25 @@ final class ProcessTapController: ProcessTapControlling {
                 ]
             ]
         ]
+    }
+
+    /// Determines whether CoreAudio should apply drift compensation to the process tap sub-tap.
+    /// Drift compensation must be OFF when the tap source and output share a clock domain
+    /// (Bluetooth or same virtual device) or when the clock device itself is virtual,
+    /// and ON when bridging distinct clock domains (e.g. virtual multichannel default → USB hardware).
+    static func shouldEnableTapDriftCompensation(
+        isTapSourceVirtual: Bool,
+        tapSourceMatchesClock: Bool,
+        isClockDeviceVirtual: Bool,
+        isPrimaryBTOutput: Bool
+    ) -> Bool {
+        if isPrimaryBTOutput || isClockDeviceVirtual {
+            return false
+        }
+        if isTapSourceVirtual && tapSourceMatchesClock {
+            return false
+        }
+        return true
     }
 
     private func isTapSourceVirtual() -> Bool {
@@ -516,10 +548,15 @@ final class ProcessTapController: ProcessTapControlling {
         return nil
     }
 
-    private func maybeLogEQBypass(for tapID: AudioObjectID) {
+    private func maybeLogEQBypass(for tapID: AudioObjectID, targetOutputUID: String?) {
         guard !didLogEQBypassForMultichannel else { return }
         guard let asbd = try? tapID.readAudioTapStreamBasicDescription() else { return }
         guard asbd.mChannelsPerFrame != 2 else { return }
+        if let targetUID = targetOutputUID,
+           let targetID = audioDeviceID(for: targetUID),
+           targetID.outputChannelCount() == 2 {
+            return
+        }
 
         didLogEQBypassForMultichannel = true
         logger.info("EQ processing is stereo-only and will be bypassed for tap format with \(asbd.mChannelsPerFrame) channels.")
@@ -527,7 +564,10 @@ final class ProcessTapController: ProcessTapControlling {
 
     /// Creates a process tap, preferring a device-stream tap to preserve multichannel routing.
     /// Falls back to stereo mixdown if stream-specific tap creation fails.
-    private func createProcessTap(preferredDeviceUID: String?) throws -> (description: CATapDescription, tapID: AudioObjectID) {
+    private func createProcessTap(
+        preferredDeviceUID: String?,
+        targetOutputUID: String?
+    ) throws -> (description: CATapDescription, tapID: AudioObjectID) {
         var lastError: OSStatus = noErr
 
         if let deviceUID = preferredDeviceUID {
@@ -541,7 +581,7 @@ final class ProcessTapController: ProcessTapControlling {
                 let err = AudioHardwareCreateProcessTap(streamTap, &tapID)
                 if err == noErr {
                     logger.info("Created stream-specific tap for device \(deviceUID, privacy: .public) (stream \(outputStream))")
-                    maybeLogEQBypass(for: tapID)
+                    maybeLogEQBypass(for: tapID, targetOutputUID: targetOutputUID)
                     return (streamTap, tapID)
                 }
 
@@ -572,7 +612,7 @@ final class ProcessTapController: ProcessTapControlling {
         if preferredDeviceUID != nil {
             logger.info("Using stereo mixdown tap fallback")
         }
-        maybeLogEQBypass(for: mixdownTapID)
+        maybeLogEQBypass(for: mixdownTapID, targetOutputUID: targetOutputUID)
         return (mixdownTap, mixdownTapID)
     }
 
@@ -588,11 +628,17 @@ final class ProcessTapController: ProcessTapControlling {
 
         // Create process tap. Prefer stream-specific tap for multichannel devices to avoid
         // stereo matrix attenuation on interfaces with many output channels.
-        let (tapDesc, tapID) = try createProcessTap(preferredDeviceUID: preferredTapSourceDeviceUID)
+        let (tapDesc, tapID) = try createProcessTap(
+            preferredDeviceUID: preferredTapSourceDeviceUID,
+            targetOutputUID: targetDeviceUIDs.first
+        )
         primaryResources.tapDescription = tapDesc
         let preferred = preferredStereoChannels(for: targetDeviceUIDs.first)
         _primaryPreferredStereoLeftChannel = preferred.left
         _primaryPreferredStereoRightChannel = preferred.right
+        let sourcePreferred = preferredStereoChannels(for: preferredTapSourceDeviceUID)
+        _primarySourcePreferredStereoLeftChannel = sourcePreferred.left
+        _primarySourcePreferredStereoRightChannel = sourcePreferred.right
 
         primaryResources.tapID = tapID
         logger.debug("Created process tap #\(tapID)")
@@ -714,14 +760,20 @@ final class ProcessTapController: ProcessTapControlling {
     ///   (the source device is disconnected, so there's no audio to blend from).
     func updateDevices(to newDeviceUIDs: [String], preferredTapSourceDeviceUID: String? = nil, sourceDeviceDead: Bool = false) async throws {
         precondition(!newDeviceUIDs.isEmpty, "Must have at least one target device")
-        self.preferredTapSourceDeviceUID = preferredTapSourceDeviceUID
+        let oldPreferred = self.preferredTapSourceDeviceUID
 
         guard activated else {
+            self.preferredTapSourceDeviceUID = preferredTapSourceDeviceUID
             targetDeviceUIDs = newDeviceUIDs
             return
         }
 
-        guard newDeviceUIDs != currentDeviceUIDs else { return }
+        if newDeviceUIDs == currentDeviceUIDs {
+            if oldPreferred != preferredTapSourceDeviceUID {
+                try await refreshTapSource(preferredTapSourceDeviceUID)
+            }
+            return
+        }
 
         let startTime = CFAbsoluteTimeGetCurrent()
         logger.info("[UPDATE] Switching \(self.app.name) to \(newDeviceUIDs.count) device(s)\(sourceDeviceDead ? " (source dead)" : "")")
@@ -731,6 +783,14 @@ final class ProcessTapController: ProcessTapControlling {
         let primaryDeviceUID = newDeviceUIDs[0]
 
         if sourceDeviceDead {
+            // Cancel and await any in-flight crossfade so its defer cleanup cannot race with the destructive switch.
+            let previousCrossfade = crossfadeTask
+            previousCrossfade?.cancel()
+            _ = await previousCrossfade?.result
+            if crossfadeTask == previousCrossfade { crossfadeTask = nil }
+            guard activated else { return }
+
+            self.preferredTapSourceDeviceUID = preferredTapSourceDeviceUID
             // Source device is disconnected — no audio to crossfade from.
             // Go straight to destructive switch with shortened settle time.
             guard primaryResources.tapDescription != nil else {
@@ -738,23 +798,31 @@ final class ProcessTapController: ProcessTapControlling {
             }
             try await performDestructiveDeviceSwitch(to: primaryDeviceUID, allDeviceUIDs: newDeviceUIDs, sourceAlreadySilent: true)
         } else {
-            crossfadeTask?.cancel()
-            crossfadeTask = Task {
+            let previousCrossfade = crossfadeTask
+            previousCrossfade?.cancel()
+            _ = await previousCrossfade?.result
+            guard activated else { return }
+
+            self.preferredTapSourceDeviceUID = preferredTapSourceDeviceUID
+            let task = Task {
                 try await performCrossfadeSwitch(to: primaryDeviceUID, allDeviceUIDs: newDeviceUIDs)
             }
+            crossfadeTask = task
             do {
-                try await crossfadeTask!.value
+                try await task.value
             } catch is CancellationError {
                 logger.info("[UPDATE] Crossfade cancelled by invalidate()")
+                if crossfadeTask == task { crossfadeTask = nil }
                 return
             } catch {
                 logger.warning("[UPDATE] Crossfade failed: \(error.localizedDescription), using fallback")
+                if crossfadeTask == task { crossfadeTask = nil }
                 guard primaryResources.tapDescription != nil else {
                     throw CrossfadeError.noTapDescription
                 }
                 try await performDestructiveDeviceSwitch(to: primaryDeviceUID, allDeviceUIDs: newDeviceUIDs)
             }
-            crossfadeTask = nil
+            if crossfadeTask == task { crossfadeTask = nil }
         }
 
         targetDeviceUIDs = newDeviceUIDs
@@ -769,30 +837,47 @@ final class ProcessTapController: ProcessTapControlling {
     /// stream-specific tap becomes stale (captures silence on the old default's stream).
     func refreshTapSource(_ preferredDeviceUID: String?) async throws {
         let oldPreferred = self.preferredTapSourceDeviceUID
-        self.preferredTapSourceDeviceUID = preferredDeviceUID
-        guard activated, let primaryUID = currentDeviceUIDs.first else { return }
+        guard activated, !currentDeviceUIDs.isEmpty else {
+            self.preferredTapSourceDeviceUID = preferredDeviceUID
+            return
+        }
         guard oldPreferred != preferredDeviceUID else { return }
 
+        let previousCrossfade = crossfadeTask
+        previousCrossfade?.cancel()
+        _ = await previousCrossfade?.result
+        guard activated, let primaryUID = currentDeviceUIDs.first else { return }
+
+        self.preferredTapSourceDeviceUID = preferredDeviceUID
         let allUIDs = currentDeviceUIDs
         logger.info("[REFRESH] Tap source changing for \(self.app.name): \(oldPreferred ?? "mixdown") → \(preferredDeviceUID ?? "mixdown")")
 
-        crossfadeTask?.cancel()
-        crossfadeTask = Task {
+        let task = Task {
             try await performCrossfadeSwitch(to: primaryUID, allDeviceUIDs: allUIDs)
         }
+        crossfadeTask = task
         do {
-            try await crossfadeTask!.value
+            try await task.value
         } catch is CancellationError {
             logger.info("[REFRESH] Tap source refresh cancelled")
+            if crossfadeTask == task { crossfadeTask = nil }
+            self.preferredTapSourceDeviceUID = oldPreferred
             return
         } catch {
             logger.warning("[REFRESH] Crossfade failed, using destructive switch: \(error.localizedDescription)")
+            if crossfadeTask == task { crossfadeTask = nil }
             guard primaryResources.tapDescription != nil else {
+                self.preferredTapSourceDeviceUID = oldPreferred
                 throw CrossfadeError.noTapDescription
             }
-            try await performDestructiveDeviceSwitch(to: primaryUID, allDeviceUIDs: allUIDs)
+            do {
+                try await performDestructiveDeviceSwitch(to: primaryUID, allDeviceUIDs: allUIDs)
+            } catch {
+                self.preferredTapSourceDeviceUID = oldPreferred
+                throw error
+            }
         }
-        crossfadeTask = nil
+        if crossfadeTask == task { crossfadeTask = nil }
 
         logger.info("[REFRESH] Tap source refresh complete for \(self.app.name)")
     }
@@ -964,11 +1049,17 @@ final class ProcessTapController: ProcessTapControlling {
     private func createSecondaryTap(for outputUIDs: [String]) throws {
         precondition(!outputUIDs.isEmpty, "Must have at least one output device")
 
-        let (tapDesc, tapID) = try createProcessTap(preferredDeviceUID: preferredTapSourceDeviceUID)
+        let (tapDesc, tapID) = try createProcessTap(
+            preferredDeviceUID: preferredTapSourceDeviceUID,
+            targetOutputUID: outputUIDs.first
+        )
         secondaryResources.tapDescription = tapDesc
         let preferred = preferredStereoChannels(for: outputUIDs.first)
         _secondaryPreferredStereoLeftChannel = preferred.left
         _secondaryPreferredStereoRightChannel = preferred.right
+        let sourcePreferred = preferredStereoChannels(for: preferredTapSourceDeviceUID)
+        _secondarySourcePreferredStereoLeftChannel = sourcePreferred.left
+        _secondarySourcePreferredStereoRightChannel = sourcePreferred.right
 
         secondaryResources.tapID = tapID
         logger.debug("[CROSSFADE] Created secondary tap #\(tapID)")
@@ -1120,6 +1211,8 @@ final class ProcessTapController: ProcessTapControlling {
         _secondaryCurrentVolume = 0
         _primaryPreferredStereoLeftChannel = _secondaryPreferredStereoLeftChannel
         _primaryPreferredStereoRightChannel = _secondaryPreferredStereoRightChannel
+        _primarySourcePreferredStereoLeftChannel = _secondarySourcePreferredStereoLeftChannel
+        _primarySourcePreferredStereoRightChannel = _secondarySourcePreferredStereoRightChannel
 
         // Reassign callback role AFTER all state is swapped.
         // The barrier ensures the HAL I/O thread sees the updated EQ processors,
@@ -1174,7 +1267,10 @@ final class ProcessTapController: ProcessTapControlling {
 
         var newResources = TapResources()
 
-        let (newTapDesc, tapID) = try createProcessTap(preferredDeviceUID: preferredTapSourceDeviceUID)
+        let (newTapDesc, tapID) = try createProcessTap(
+            preferredDeviceUID: preferredTapSourceDeviceUID,
+            targetOutputUID: outputUIDs.first
+        )
         newResources.tapDescription = newTapDesc
         // SAFETY: _forceSilence must be true before reaching here (set by performDestructiveDeviceSwitch).
         // The old IO proc is still running until primaryResources.destroy() below, but both
@@ -1184,6 +1280,9 @@ final class ProcessTapController: ProcessTapControlling {
         let preferred = preferredStereoChannels(for: outputUIDs.first)
         _primaryPreferredStereoLeftChannel = preferred.left
         _primaryPreferredStereoRightChannel = preferred.right
+        let sourcePreferred = preferredStereoChannels(for: preferredTapSourceDeviceUID)
+        _primarySourcePreferredStereoLeftChannel = sourcePreferred.left
+        _primarySourcePreferredStereoRightChannel = sourcePreferred.right
 
         newResources.tapID = tapID
 
@@ -1324,6 +1423,8 @@ final class ProcessTapController: ProcessTapControlling {
         rampCoefficient: Float,
         preferredStereoLeft: Int,
         preferredStereoRight: Int,
+        sourcePreferredStereoLeft: Int = 0,
+        sourcePreferredStereoRight: Int = 1,
         currentVol: inout Float,
         eqProc: EQProcessor?,
         autoEQProc: AutoEQProcessor?,
@@ -1372,11 +1473,13 @@ final class ProcessTapController: ProcessTapControlling {
 
             let safeLeft = min(max(preferredStereoLeft, 0), max(outputChannels - 1, 0))
             let safeRight = min(max(preferredStereoRight, 0), max(outputChannels - 1, 0))
+            let safeSourceLeft = min(max(sourcePreferredStereoLeft, 0), max(inputChannels - 1, 0))
+            let safeSourceRight = min(max(sourcePreferredStereoRight, 0), max(inputChannels - 1, 0))
 
             let eq = eqProc  // Parameter read — each callback passes its own processor
-            let eqCanProcessStereoInterleaved = (inputChannels == 2 && outputChannels == 2)
+            let eqCanProcessStereoInterleaved = (outputChannels == 2)
 
-            if inputChannels == outputChannels {
+            if inputChannels == outputChannels && (inputChannels <= 2 || (safeSourceLeft == safeLeft && safeSourceRight == safeRight)) {
                 let sampleCount = frameCount * inputChannels
                 for frame in 0..<frameCount {
                     currentVol += (targetVol - currentVol) * rampCoefficient
@@ -1420,6 +1523,38 @@ final class ProcessTapController: ProcessTapControlling {
                     }
                     outputSamples[outBase + safeLeft] = sample
                     outputSamples[outBase + safeRight] = sample
+                }
+                let writtenSamples = frameCount * outputChannels
+                if writtenSamples < outputSampleCount {
+                    memset(outputSamples.advanced(by: writtenSamples), 0, (outputSampleCount - writtenSamples) * MemoryLayout<Float>.size)
+                }
+            } else if inputChannels > 2 && outputChannels == 2 {
+                for frame in 0..<frameCount {
+                    currentVol += (targetVol - currentVol) * rampCoefficient
+                    let gain = currentVol * crossfadeMultiplier * outputGateMultiplier
+                    let inBase = frame * inputChannels
+                    let outBase = frame * 2
+                    outputSamples[outBase] = inputSamples[inBase + safeSourceLeft] * gain
+                    outputSamples[outBase + 1] = inputSamples[inBase + safeSourceRight] * gain
+                }
+                let writtenSamples = frameCount * 2
+                if writtenSamples < outputSampleCount {
+                    memset(outputSamples.advanced(by: writtenSamples), 0, (outputSampleCount - writtenSamples) * MemoryLayout<Float>.size)
+                }
+            } else if inputChannels > 2 && outputChannels > 2 && (safeSourceLeft != safeLeft || safeSourceRight != safeRight) {
+                for frame in 0..<frameCount {
+                    currentVol += (targetVol - currentVol) * rampCoefficient
+                    let gain = currentVol * crossfadeMultiplier * outputGateMultiplier
+                    let inBase = frame * inputChannels
+                    let outBase = frame * outputChannels
+                    let left = inputSamples[inBase + safeSourceLeft] * gain
+                    let right = inputSamples[inBase + safeSourceRight] * gain
+
+                    for ch in 0..<outputChannels {
+                        outputSamples[outBase + ch] = 0
+                    }
+                    outputSamples[outBase + safeLeft] = left
+                    outputSamples[outBase + safeRight] = right
                 }
                 let writtenSamples = frameCount * outputChannels
                 if writtenSamples < outputSampleCount {
@@ -1469,6 +1604,44 @@ final class ProcessTapController: ProcessTapControlling {
             let writtenSampleCount = frameCount * outputChannels
             SoftLimiter.processBuffer(outputSamples, sampleCount: writtenSampleCount)
         }
+    }
+
+    /// Measures the input peak level (clamped to [0, 1]) and frame count from an input buffer list.
+    /// RT-safe: no allocations, no locks, no Foundation.
+    /// For multichannel streams (>2ch), samples the source's preferred stereo pair (and channel 0
+    /// if distinct) so non-ch0 stereo routing (e.g. ch 3/4) still drives the output gate and VU meter.
+    @inline(__always)
+    nonisolated static func measureInputPeak(
+        inputBuffers: UnsafeMutableAudioBufferListPointer,
+        sourcePreferredStereoLeft: Int,
+        sourcePreferredStereoRight: Int
+    ) -> (rawPeak: Float, frameCount: Int) {
+        var maxPeak: Float = 0.0
+        var totalFrames: Int = 0
+        for inputBuffer in inputBuffers {
+            guard let inputData = inputBuffer.mData else { continue }
+            let inputSamples = inputData.assumingMemoryBound(to: Float.self)
+            let channels = max(1, Int(inputBuffer.mNumberChannels))
+            let sampleCount = Int(inputBuffer.mDataByteSize) / MemoryLayout<Float>.size
+            let frameCount = sampleCount / channels
+            if totalFrames == 0 {
+                totalFrames = frameCount
+            }
+            if channels <= 2 {
+                for sampleIndex in 0..<(frameCount * channels) {
+                    maxPeak = max(maxPeak, abs(inputSamples[sampleIndex]))
+                }
+            } else {
+                let safeLeft = min(max(sourcePreferredStereoLeft, 0), channels - 1)
+                let safeRight = min(max(sourcePreferredStereoRight, 0), channels - 1)
+                for frame in 0..<frameCount {
+                    let base = frame * channels
+                    let pairPeak = max(abs(inputSamples[base + safeLeft]), abs(inputSamples[base + safeRight]))
+                    maxPeak = max(maxPeak, max(pairPeak, abs(inputSamples[base])))
+                }
+            }
+        }
+        return (min(maxPeak, 1.0), totalFrames)
     }
 
     // MARK: - RT-Safe Audio Callback (DO NOT MODIFY WITHOUT RT-SAFETY REVIEW)
@@ -1524,23 +1697,19 @@ final class ProcessTapController: ProcessTapControlling {
             return
         }
 
-        // Track peak level for VU meter
-        var maxPeak: Float = 0.0
-        var totalSamplesThisBuffer: Int = 0
-        for inputBuffer in inputBuffers {
-            guard let inputData = inputBuffer.mData else { continue }
-            let inputSamples = inputData.assumingMemoryBound(to: Float.self)
-            let channels = max(1, Int(inputBuffer.mNumberChannels))
-            let sampleCount = Int(inputBuffer.mDataByteSize) / MemoryLayout<Float>.size
-            if totalSamplesThisBuffer == 0 {
-                totalSamplesThisBuffer = sampleCount / channels
-            }
-            for i in stride(from: 0, to: sampleCount, by: channels) {
-                let absSample = abs(inputSamples[i])
-                if absSample > maxPeak { maxPeak = absSample }
-            }
-        }
-        let rawPeak = min(maxPeak, 1.0)
+        let sourceStereoLeft = isPrimary
+            ? _primarySourcePreferredStereoLeftChannel
+            : _secondarySourcePreferredStereoLeftChannel
+        let sourceStereoRight = isPrimary
+            ? _primarySourcePreferredStereoRightChannel
+            : _secondarySourcePreferredStereoRightChannel
+
+        // Track peak level for VU meter and output gate
+        let (rawPeak, totalSamplesThisBuffer) = Self.measureInputPeak(
+            inputBuffers: inputBuffers,
+            sourcePreferredStereoLeft: sourceStereoLeft,
+            sourcePreferredStereoRight: sourceStereoRight
+        )
 
         if isPrimary {
             _peakLevel = _peakLevel + levelSmoothingFactor * (rawPeak - _peakLevel)
@@ -1626,6 +1795,8 @@ final class ProcessTapController: ProcessTapControlling {
             rampCoefficient: rampCoeff,
             preferredStereoLeft: stereoLeft,
             preferredStereoRight: stereoRight,
+            sourcePreferredStereoLeft: sourceStereoLeft,
+            sourcePreferredStereoRight: sourceStereoRight,
             currentVol: &currentVol,
             eqProc: eqProc,
             autoEQProc: autoEQProc,

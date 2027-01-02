@@ -179,7 +179,8 @@ final class AudioDeviceMonitor: AudioDeviceProviding {
                         uid: uid,
                         name: name,
                         icon: icon,
-                        supportsAutoEQ: deviceID.supportsAutoEQ()
+                        supportsAutoEQ: deviceID.supportsAutoEQ(),
+                        outputChannelCount: deviceID.outputChannelCount()
                     )
                     outputDeviceList.append(device)
                 }
@@ -199,7 +200,8 @@ final class AudioDeviceMonitor: AudioDeviceProviding {
                         uid: uid,
                         name: name,
                         icon: icon,
-                        supportsAutoEQ: false
+                        supportsAutoEQ: false,
+                        outputChannelCount: 0
                     )
                     inputDeviceList.append(device)
                 }

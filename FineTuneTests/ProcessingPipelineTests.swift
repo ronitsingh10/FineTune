@@ -102,6 +102,8 @@ private func processWithDefaults(
     rampCoefficient: Float = 1.0,
     preferredStereoLeft: Int = 0,
     preferredStereoRight: Int = 1,
+    sourcePreferredStereoLeft: Int = 0,
+    sourcePreferredStereoRight: Int = 1,
     currentVol: inout Float,
     eqProc: EQProcessor? = nil,
     autoEQProc: AutoEQProcessor? = nil,
@@ -117,6 +119,8 @@ private func processWithDefaults(
         rampCoefficient: rampCoefficient,
         preferredStereoLeft: preferredStereoLeft,
         preferredStereoRight: preferredStereoRight,
+        sourcePreferredStereoLeft: sourcePreferredStereoLeft,
+        sourcePreferredStereoRight: sourcePreferredStereoRight,
         currentVol: &currentVol,
         eqProc: eqProc,
         autoEQProc: autoEQProc,
@@ -380,6 +384,149 @@ struct BufferMappingTests {
                 #expect(outData[base + ch] == 0.0, "Channel \(ch) at frame \(f) should be silent")
             }
         }
+    }
+
+    @Test("Multichannel 8ch input to 2ch stereo output: extracts source preferred channels at unity gain")
+    func multichannelToStereoUnityGainAndCustomSourceChannels() {
+        let frames = 64
+        let input = TestABL(buffers: [(channels: 8, frames: frames)])
+        let output = TestABL(buffers: [(channels: 2, frames: frames)])
+
+        // Audio placed on source channels 3/4 (zero-based 2/3); channels 0/1 are silent.
+        let inData = input.data(at: 0)
+        for f in 0..<frames {
+            let base = f * 8
+            inData[base + 2] = 0.65
+            inData[base + 3] = 0.35
+        }
+
+        var vol: Float = 1.0
+        processWithDefaults(
+            input: input,
+            output: output,
+            sourcePreferredStereoLeft: 2,
+            sourcePreferredStereoRight: 3,
+            currentVol: &vol
+        )
+
+        let outData = output.data(at: 0)
+        for f in 0..<frames {
+            #expect(abs(outData[f * 2] - 0.65) < 1e-6, "Left channel should extract source channel 2 at unity gain")
+            #expect(abs(outData[f * 2 + 1] - 0.35) < 1e-6, "Right channel should extract source channel 3 at unity gain")
+        }
+    }
+
+    @Test("Multichannel 8ch input to 2ch stereo output: stereo EQ still processes output buffer")
+    func multichannelToStereoAppliesEQ() {
+        let frames = 256
+        let sampleRate = 48000.0
+        let input = TestABL(buffers: [(channels: 8, frames: frames)])
+        let outputNoEQ = TestABL(buffers: [(channels: 2, frames: frames)])
+        let outputWithEQ = TestABL(buffers: [(channels: 2, frames: frames)])
+
+        let inData = input.data(at: 0)
+        for f in 0..<frames {
+            let phase = Float(2.0 * Double.pi * 1000.0 * Double(f) / sampleRate)
+            let sample = 0.25 * sin(phase)
+            let base = f * 8
+            inData[base + 0] = sample
+            inData[base + 1] = sample
+        }
+
+        let eq = EQProcessor(sampleRate: sampleRate)
+        eq.updateSettings(EQSettings(bandGains: [0, 0, 0, 0, 0, 6, 0, 0, 0, 0], isEnabled: true))
+
+        var vol1: Float = 1.0
+        processWithDefaults(input: input, output: outputNoEQ, currentVol: &vol1)
+
+        var vol2: Float = 1.0
+        processWithDefaults(input: input, output: outputWithEQ, currentVol: &vol2, eqProc: eq)
+
+        var maxDiff: Float = 0
+        for i in 0..<(frames * 2) {
+            maxDiff = max(maxDiff, abs(outputWithEQ.data(at: 0)[i] - outputNoEQ.data(at: 0)[i]))
+        }
+        #expect(maxDiff > 0.05, "Stereo EQ must still process 2ch output mapped from multichannel tap input")
+    }
+
+    @Test("Multichannel 16ch input (ch 1/2) to 20ch output with custom preferred stereo (ch 3/4): routes L/R at unity gain")
+    func multichannelToDifferentMultichannelCustomPreferredStereo() {
+        let frames = 64
+        let input = TestABL(buffers: [(channels: 16, frames: frames)])
+        let output = TestABL(buffers: [(channels: 20, frames: frames)])
+
+        let inData = input.data(at: 0)
+        for f in 0..<frames {
+            let base = f * 16
+            inData[base + 0] = 0.7
+            inData[base + 1] = 0.4
+        }
+
+        var vol: Float = 1.0
+        processWithDefaults(
+            input: input,
+            output: output,
+            preferredStereoLeft: 2,
+            preferredStereoRight: 3,
+            sourcePreferredStereoLeft: 0,
+            sourcePreferredStereoRight: 1,
+            currentVol: &vol
+        )
+
+        let outData = output.data(at: 0)
+        for f in 0..<frames {
+            let base = f * 20
+            #expect(abs(outData[base + 2] - 0.7) < 1e-6)
+            #expect(abs(outData[base + 3] - 0.4) < 1e-6)
+            #expect(outData[base + 0] == 0.0)
+            #expect(outData[base + 1] == 0.0)
+        }
+    }
+
+    @Test("measureInputPeak detects signal on non-zero source preferred stereo channels (output gate & VU regression)")
+    func measureInputPeakDetectsCustomSourceChannels() {
+        let frames = 64
+        let input = TestABL(buffers: [(channels: 8, frames: frames)])
+        let inData = input.data(at: 0)
+        // Signal only on channels 3/4 (indices 2/3); channels 0/1 remain silent.
+        for f in 0..<frames {
+            let base = f * 8
+            inData[base + 2] = 0.55
+            inData[base + 3] = 0.80
+        }
+
+        let result = ProcessTapController.measureInputPeak(
+            inputBuffers: input.bufferList,
+            sourcePreferredStereoLeft: 2,
+            sourcePreferredStereoRight: 3
+        )
+        #expect(result.frameCount == frames)
+        #expect(abs(result.rawPeak - 0.80) < 1e-6, "Peak must detect signal on preferred source channels 2/3, not just ch 0")
+    }
+
+    @Test("shouldEnableTapDriftCompensation keeps drift compensation ON for cross-domain virtual source -> USB hardware")
+    func tapDriftCompensationPolicy() {
+        // BlackHole 16ch default -> USB Scarlett 18i20: distinct clocks → ON
+        #expect(ProcessTapController.shouldEnableTapDriftCompensation(
+            isTapSourceVirtual: true,
+            tapSourceMatchesClock: false,
+            isClockDeviceVirtual: false,
+            isPrimaryBTOutput: false
+        ) == true)
+        // BlackHole -> BlackHole: same virtual clock → OFF
+        #expect(ProcessTapController.shouldEnableTapDriftCompensation(
+            isTapSourceVirtual: true,
+            tapSourceMatchesClock: true,
+            isClockDeviceVirtual: true,
+            isPrimaryBTOutput: false
+        ) == false)
+        // Any source -> Bluetooth output: OFF
+        #expect(ProcessTapController.shouldEnableTapDriftCompensation(
+            isTapSourceVirtual: false,
+            tapSourceMatchesClock: false,
+            isClockDeviceVirtual: false,
+            isPrimaryBTOutput: true
+        ) == false)
     }
 
     @Test("Zero-frame buffer: output zeroed, no crash")
