@@ -196,18 +196,28 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
                 NotificationCenter.default.removeObserver(observer)
                 appDeactivateObserver = nil
             }
+            // Capture key window before removing/ordering out our panel so we do not
+            // pull focus back if another window (e.g. NSOpenPanel) just took over.
+            let keyWindowBeforeDismiss = NSApp.keyWindow
+            let oldPanel = panel
             // Remove child window relationship
-            if let panel = panel, let parent = panel.parent {
+            if let panel = oldPanel, let parent = panel.parent {
                 parent.removeChildWindow(panel)
             }
-            panel?.orderOut(nil)
+            oldPanel?.orderOut(nil)
             panel = nil
             hostingView = nil
 
             if let parentWindow = parentWindow {
                 if reKeyParent {
-                    // Restore key status — parent popup stays visible
-                    parentWindow.makeKey()
+                    if Self.shouldRestoreParentKey(
+                        keyWindowBeforeDismiss: keyWindowBeforeDismiss,
+                        popoverPanel: oldPanel,
+                        parentWindow: parentWindow
+                    ) {
+                        // Restore key status — parent popup stays visible
+                        parentWindow.makeKey()
+                    }
                 } else {
                     // External dismiss — re-key then resign so FluidMenuBarExtra
                     // runs its standard dismiss animation
@@ -220,6 +230,15 @@ struct PopoverHost<Content: View>: NSViewRepresentable {
             if isPresented {
                 isPresented = false
             }
+        }
+
+        static func shouldRestoreParentKey(
+            keyWindowBeforeDismiss: NSWindow?,
+            popoverPanel: NSWindow?,
+            parentWindow: NSWindow
+        ) -> Bool {
+            guard let keyWindowBeforeDismiss else { return false }
+            return keyWindowBeforeDismiss === popoverPanel || keyWindowBeforeDismiss === parentWindow
         }
 
         isolated deinit {
