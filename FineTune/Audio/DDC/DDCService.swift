@@ -84,10 +84,16 @@ enum DDCError: Error {
 
 // MARK: - DDC Service
 
+/// Minimal volume control surface for DDCService, enabling unit tests for DDCController.
+protocol DDCVolumeControlling: AnyObject, Sendable {
+    func getAudioVolume() throws -> (current: Int, max: Int)
+    func setAudioVolume(_ volume: Int, max maxValue: Int) throws
+}
+
 /// Handles DDC/CI I2C communication with a single display.
 /// Protocol implementation matches MonitorControl (Arm64DDC.swift).
 /// All methods are synchronous and should be called from a background queue.
-final class DDCService: @unchecked Sendable {
+final class DDCService: DDCVolumeControlling, @unchecked Sendable {
     private let service: CFTypeRef
 
     // I2C addressing (DDC/CI standard)
@@ -266,15 +272,21 @@ final class DDCService: @unchecked Sendable {
         (try? readVCP(0x62)) != nil
     }
 
-    /// Gets current audio volume (0-100).
+    /// Gets raw audio volume `(current, max)` reported for VCP 0x62.
     func getAudioVolume() throws -> (current: Int, max: Int) {
         let result = try readVCP(0x62)
         return (current: Int(result.current), max: Int(result.max))
     }
 
-    /// Sets audio volume (clamped to 0-100).
-    func setAudioVolume(_ volume: Int) throws {
-        try writeVCP(0x62, value: UInt16(max(0, min(100, volume))))
+    /// Clamps a raw VCP 0x62 volume value to `0...effectiveMax` (`max <= 0` falls back to `100`, capped at `UInt16.max`).
+    static func clampedRawVolume(_ volume: Int, max maxValue: Int = 100) -> UInt16 {
+        let upperBound = maxValue > 0 ? min(Int(UInt16.max), maxValue) : 100
+        return UInt16(max(0, min(upperBound, volume)))
+    }
+
+    /// Sets raw audio volume value for VCP 0x62 (clamped to `0...effectiveMax`).
+    func setAudioVolume(_ volume: Int, max maxValue: Int = 100) throws {
+        try writeVCP(0x62, value: Self.clampedRawVolume(volume, max: maxValue))
     }
 
     // MARK: - Packet Helpers
