@@ -17,8 +17,12 @@ final class DDCController {
     /// Cached DDC volumes for each backed device (0-100)
     private(set) var cachedVolumes: [AudioDeviceID: Int] = [:]
 
-    private var services: [AudioDeviceID: DDCService] = [:]
+    /// Fallback VCP 0x62 maximum when a display reports 0/invalid or has not been read yet.
+    nonisolated static let defaultMaxVolume = 100
+
+    private var services: [AudioDeviceID: any DDCVolumeControlling] = [:]
     private var deviceUIDs: [AudioDeviceID: String] = [:]  // For persistence keying
+    private var maxVolumes: [AudioDeviceID: Int] = [:]     // Reported VCP 0x62 max per device
     private var debounceTimers: [AudioDeviceID: DispatchWorkItem] = [:]
     private var probeWorkItem: DispatchWorkItem?
     private var displayChangeObserver: NSObjectProtocol?
@@ -85,10 +89,12 @@ final class DDCController {
         // @MainActor isolation here and traps when run on `ddcQueue`.
         debounceTimers[deviceID]?.cancel()
         let service = services[deviceID]
+        let maxVolume = Self.effectiveMaxVolume(maxVolumes[deviceID])
+        let rawVolume = Self.percentToRawVolume(clamped, max: maxVolume)
         let logger = self.logger
         let item = DispatchWorkItem { @Sendable in
             do {
-                try service?.setAudioVolume(clamped)
+                try service?.setAudioVolume(rawVolume, max: maxVolume)
             } catch {
                 logger.error("DDC write failed for device \(deviceID): \(error)")
             }
@@ -146,6 +152,7 @@ final class DDCController {
                 Task { @MainActor [weak self] in
                     self?.ddcBackedDevices = []
                     self?.services = [:]
+                    self?.maxVolumes = [:]
                     self?.onProbeCompleted?()
                 }
                 return
@@ -185,6 +192,7 @@ final class DDCController {
                 Task { @MainActor [weak self] in
                     self?.ddcBackedDevices = []
                     self?.services = [:]
+                    self?.maxVolumes = [:]
                     self?.onProbeCompleted?()
                 }
                 return
@@ -197,9 +205,9 @@ final class DDCController {
             }
 
             // 4. Match DDC displays to CoreAudio devices
-            var matched: [AudioDeviceID: DDCService] = [:]
+            var matched: [AudioDeviceID: any DDCVolumeControlling] = [:]
             var matchedUIDs: [AudioDeviceID: String] = [:]
-            var volumes: [AudioDeviceID: Int] = [:]
+            var volumes: [AudioDeviceID: (current: Int, max: Int)] = [:]
             var matchedDDCIndices = Set<Int>()
 
             // 4a. First pass: match by display name (fuzzy: case-insensitive, trimmed, substring)
@@ -211,7 +219,7 @@ final class DDCController {
                         matchedDDCIndices.insert(i)
 
                         if let vol = try? ddcDisplay.service.getAudioVolume() {
-                            volumes[caDevice.id] = vol.current
+                            volumes[caDevice.id] = vol
                         }
 
                         logger.info("Matched CoreAudio '\(caDevice.name)' → DDC '\(ddcDisplay.displayName)' (by name)")
@@ -235,7 +243,7 @@ final class DDCController {
                         matchedDDCIndices.insert(i)
 
                         if let vol = try? ddcDisplay.service.getAudioVolume() {
-                            volumes[caDevice.id] = vol.current
+                            volumes[caDevice.id] = vol
                         }
 
                         logger.info("Matched CoreAudio '\(caDevice.name)' → DDC '\(ddcDisplay.displayName)' (by I2C EDID uid prefix v\(edid.vendorID) p\(edid.productID))")
@@ -259,7 +267,7 @@ final class DDCController {
                     matchedDDCIndices.insert(i)
 
                     if let vol = try? ddcDisplay.service.getAudioVolume() {
-                        volumes[caDevice.id] = vol.current
+                        volumes[caDevice.id] = vol
                     }
 
                     logger.info("Matched CoreAudio '\(caDevice.name)' → DDC '\(ddcDisplay.displayName)' (by transport fallback: \(caDevice.transport))")
@@ -277,29 +285,77 @@ final class DDCController {
             let matchedUIDsSnapshot = matchedUIDs
             let volumesSnapshot = volumes
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.services = matchedSnapshot
-                self.deviceUIDs = matchedUIDsSnapshot
-                self.ddcBackedDevices = Set(matchedSnapshot.keys)
-
-                // Use persisted volumes if available, otherwise use read values
-                for (deviceID, uid) in matchedUIDsSnapshot {
-                    if let savedVolume = self.settingsManager.getDDCVolume(for: uid) {
-                        self.cachedVolumes[deviceID] = savedVolume
-                        // Restore saved volume to the display
-                        let service = matchedSnapshot[deviceID]
-                        self.ddcQueue.async {
-                            try? service?.setAudioVolume(savedVolume)
-                        }
-                    } else if let readVolume = volumesSnapshot[deviceID] {
-                        self.cachedVolumes[deviceID] = readVolume
-                    }
-                }
-
-                self.logger.info("DDC probe complete: \(matchedSnapshot.count) display(s) matched")
-                self.onProbeCompleted?()
+                self?.applyProbeResults(
+                    services: matchedSnapshot,
+                    deviceUIDs: matchedUIDsSnapshot,
+                    readVolumes: volumesSnapshot
+                )
             }
         }
+    }
+
+    func applyProbeResults(
+        services matchedSnapshot: [AudioDeviceID: any DDCVolumeControlling],
+        deviceUIDs matchedUIDsSnapshot: [AudioDeviceID: String],
+        readVolumes volumesSnapshot: [AudioDeviceID: (current: Int, max: Int)]
+    ) {
+        var newMaxVolumes: [AudioDeviceID: Int] = [:]
+        for (deviceID, vol) in volumesSnapshot {
+            newMaxVolumes[deviceID] = Self.effectiveMaxVolume(vol.max)
+        }
+
+        self.services = matchedSnapshot
+        self.deviceUIDs = matchedUIDsSnapshot
+        self.maxVolumes = newMaxVolumes
+        self.ddcBackedDevices = Set(matchedSnapshot.keys)
+
+        // Use persisted volumes if available, otherwise use read values (both cached as 0-100%)
+        for (deviceID, uid) in matchedUIDsSnapshot {
+            let maxVolume = Self.effectiveMaxVolume(newMaxVolumes[deviceID])
+            if let savedVolume = self.settingsManager.getDDCVolume(for: uid) {
+                let clampedSaved = max(0, min(100, savedVolume))
+                self.cachedVolumes[deviceID] = clampedSaved
+                // Restore saved volume (0-100%) scaled to the display's reported max
+                let service = matchedSnapshot[deviceID]
+                let rawVolume = Self.percentToRawVolume(clampedSaved, max: maxVolume)
+                self.ddcQueue.async {
+                    try? service?.setAudioVolume(rawVolume, max: maxVolume)
+                }
+            } else if let readVolume = volumesSnapshot[deviceID] {
+                self.cachedVolumes[deviceID] = Self.rawToPercentVolume(readVolume.current, max: maxVolume)
+            }
+        }
+
+        self.logger.info("DDC probe complete: \(matchedSnapshot.count) display(s) matched")
+        self.onProbeCompleted?()
+    }
+
+    // MARK: - Volume Scaling Helpers
+
+    /// Returns a display's effective VCP 0x62 maximum, falling back to 100 when
+    /// the reported max is nil/zero/negative, and capping to `UInt16.max`.
+    nonisolated static func effectiveMaxVolume(_ reportedMax: Int?) -> Int {
+        guard let reportedMax, reportedMax > 0 else { return defaultMaxVolume }
+        return min(reportedMax, Int(UInt16.max))
+    }
+
+    /// Converts a normalized percentage (0-100) to a raw VCP 0x62 value (0...effectiveMax).
+    nonisolated static func percentToRawVolume(_ percent: Int, max reportedMax: Int) -> Int {
+        let clampedPercent = Swift.max(0, Swift.min(100, percent))
+        let maxVol = effectiveMaxVolume(reportedMax)
+        if maxVol == defaultMaxVolume { return clampedPercent }
+        // Multiply before dividing to avoid IEEE 754 drift (e.g. 0.57 * 50.0 = 28.499999999999996).
+        let scaled = (Double(clampedPercent * maxVol) / 100.0).rounded()
+        return Swift.max(0, Swift.min(maxVol, Int(scaled)))
+    }
+
+    /// Converts a raw VCP 0x62 value to a normalized percentage (0-100).
+    nonisolated static func rawToPercentVolume(_ raw: Int, max reportedMax: Int) -> Int {
+        let maxVol = effectiveMaxVolume(reportedMax)
+        let clampedRaw = Swift.max(0, Swift.min(maxVol, raw))
+        if maxVol == defaultMaxVolume { return clampedRaw }
+        let scaled = (Double(clampedRaw * 100) / Double(maxVol)).rounded()
+        return Swift.max(0, Swift.min(100, Int(scaled)))
     }
 
     // MARK: - CoreAudio Device Discovery
