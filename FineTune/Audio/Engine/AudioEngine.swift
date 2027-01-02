@@ -46,6 +46,13 @@ final class AudioEngine {
     /// (< 1s apart) from deliberate user changes (> 1s after last override).
     private var lastAutoSwitchOverrideTime: Date?
     private var pendingCleanup: [pid_t: Task<Void, Never>] = [:]  // Grace period for stale tap cleanup
+    /// Serializes async tap switches / tap-source refreshes per PID so overlapping
+    /// default-device or routing changes execute FIFO without cancelling each other.
+    private var tapTransitionTasks: [pid_t: (id: UInt64, task: Task<Void, Never>)] = [:]
+    private var nextTapTransitionID: UInt64 = 0
+    /// Most recent system default UID resolved by FineTune (tracks the target before
+    /// CoreAudio's async default-changed callback updates `deviceVolumeMonitor.defaultDeviceUID`).
+    private var pendingDefaultOutputUID: String?
     private var staleCleanupTask: Task<Void, Never>?  // Debounced cleanup scheduling
     private var healthMonitorTask: Task<Void, Never>?  // Periodic tap health monitor
     private var tapRecoveryCooldownUntil: [pid_t: Date] = [:]  // Prevents tap recreation thrashing
@@ -470,6 +477,7 @@ final class AudioEngine {
         if let tap = taps.removeValue(forKey: app.id) {
             tap.invalidate()
         }
+        tapTransitionTasks.removeValue(forKey: app.id)
         appDeviceRouting.removeValue(forKey: app.id)
         followsDefault.remove(app.id)
         appliedPIDs.remove(app.id)
@@ -905,20 +913,34 @@ final class AudioEngine {
             // to guard against settings file corruption or incomplete prior writes
             settingsManager.setDeviceRouting(for: app.persistenceIdentifier, deviceUID: deviceUID)
 
-            // If transitioning from follows-default to explicit and tap has a stream-specific
-            // source, refresh to mixdown so it won't go stale when the default changes later.
-            if let tap = taps[app.id], tap.tapSourceDeviceUID != nil {
-                Task {
-                    do {
-                        try await tap.refreshTapSource(nil)
-                        self.applyTapOutputState(to: tap, for: app.id)
-                    } catch {
-                        self.logger.error("Failed to refresh tap source for \(app.name): \(error)")
+            if appDeviceRouting[app.id] == deviceUID {
+                // Output device is unchanged, but switching from follows-default to explicit
+                // may change the desired tap source (e.g. stereo default → mixdown; multichannel
+                // default stays stream-specific to avoid CoreAudio stereo mixdown attenuation).
+                if let tap = taps[app.id] {
+                    let desiredTapSource = preferredTapSourceDeviceUID(forOutputUIDs: [deviceUID], isFollowsDefault: false)
+                    if tap.tapSourceDeviceUID != desiredTapSource || tapTransitionTasks[app.id] != nil {
+                        enqueueTapTransition(for: app.id) {
+                            guard self.taps[app.id] === tap else { return }
+                            let latestTarget = self.effectiveDefaultOutputUID()
+                            let isFollowing = self.followsDefault.contains(app.id) && self.getDeviceSelectionMode(for: app) == .single
+                            let latestSource = self.preferredTapSourceDeviceUID(
+                                forOutputUIDs: tap.currentDeviceUIDs,
+                                isFollowsDefault: isFollowing,
+                                defaultDeviceUID: latestTarget
+                            )
+                            guard tap.tapSourceDeviceUID != latestSource else { return }
+                            do {
+                                try await tap.refreshTapSource(latestSource)
+                                self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: tap.currentDeviceUIDs)
+                            } catch {
+                                self.logger.error("Failed to refresh tap source for \(app.name): \(error)")
+                            }
+                        }
                     }
                 }
+                return
             }
-
-            guard appDeviceRouting[app.id] != deviceUID else { return }
             appDeviceRouting[app.id] = deviceUID
         } else {
             // "System Audio" selected - follow default
@@ -926,23 +948,56 @@ final class AudioEngine {
             settingsManager.setFollowDefault(for: app.persistenceIdentifier)
 
             // Route to current default (if available)
-            guard let defaultUID = deviceVolumeMonitor.defaultDeviceUID else {
+            guard let defaultUID = effectiveDefaultOutputUID() else {
                 // No default available yet - routing will happen when default becomes available
                 // via handleDefaultDeviceChanged callback
                 logger.warning("No default device available for \(app.name), will route when available")
                 return
             }
-            guard appDeviceRouting[app.id] != defaultUID else { return }
+            if appDeviceRouting[app.id] == defaultUID {
+                if let tap = taps[app.id] {
+                    let desiredTapSource = preferredTapSourceDeviceUID(
+                        forOutputUIDs: [defaultUID],
+                        isFollowsDefault: true,
+                        defaultDeviceUID: defaultUID
+                    )
+                    if tap.tapSourceDeviceUID != desiredTapSource || tapTransitionTasks[app.id] != nil {
+                        enqueueTapTransition(for: app.id) {
+                            guard self.taps[app.id] === tap else { return }
+                            let latestTarget = self.effectiveDefaultOutputUID()
+                            let isFollowing = self.followsDefault.contains(app.id) && self.getDeviceSelectionMode(for: app) == .single
+                            let latestSource = self.preferredTapSourceDeviceUID(
+                                forOutputUIDs: tap.currentDeviceUIDs,
+                                isFollowsDefault: isFollowing,
+                                defaultDeviceUID: latestTarget
+                            )
+                            guard tap.tapSourceDeviceUID != latestSource else { return }
+                            do {
+                                try await tap.refreshTapSource(latestSource)
+                                self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: tap.currentDeviceUIDs)
+                            } catch {
+                                self.logger.error("Failed to refresh tap source for \(app.name): \(error)")
+                            }
+                        }
+                    }
+                }
+                return
+            }
             appDeviceRouting[app.id] = defaultUID
         }
 
         // Switch tap if needed
         guard let targetUID = appDeviceRouting[app.id] else { return }
-        let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: [targetUID], isFollowsDefault: followsDefault.contains(app.id))
         if let tap = taps[app.id] {
-            Task {
+            enqueueTapTransition(for: app.id) {
+                guard self.taps[app.id] === tap else { return }
+                let latestSource = self.preferredTapSourceDeviceUID(
+                    forOutputUIDs: [targetUID],
+                    isFollowsDefault: self.followsDefault.contains(app.id),
+                    defaultDeviceUID: self.effectiveDefaultOutputUID()
+                )
                 do {
-                    try await tap.switchDevice(to: targetUID, preferredTapSourceDeviceUID: preferredTapSourceUID)
+                    try await tap.switchDevice(to: targetUID, preferredTapSourceDeviceUID: latestSource)
                     self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: [targetUID])
                     self.applyAutoEQToTap(tap)
                     self.logger.debug("Switched \(app.name) to device: \(targetUID)")
@@ -1031,15 +1086,28 @@ final class AudioEngine {
 
         // Update or create tap with the device set
         if let tap = taps[app.id] {
-            // Tap exists - update devices
-            if tap.currentDeviceUIDs != deviceUIDs {
-                do {
-                    let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: deviceUIDs, isFollowsDefault: followsDefault.contains(app.id))
-                    try await tap.updateDevices(to: deviceUIDs, preferredTapSourceDeviceUID: preferredTapSourceUID)
-                    applyTapOutputState(to: tap, for: app.id, deviceUIDs: deviceUIDs)
-                    logger.debug("Updated \(app.name) to \(deviceUIDs.count) device(s)")
-                } catch {
-                    logger.error("Failed to update devices for \(app.name): \(error.localizedDescription)")
+            enqueueTapTransition(for: app.id) {
+                guard self.taps[app.id] === tap else { return }
+                let latestSource = self.preferredTapSourceDeviceUID(
+                    forOutputUIDs: deviceUIDs,
+                    isFollowsDefault: self.followsDefault.contains(app.id) && mode == .single,
+                    defaultDeviceUID: self.effectiveDefaultOutputUID()
+                )
+                if tap.currentDeviceUIDs != deviceUIDs {
+                    do {
+                        try await tap.updateDevices(to: deviceUIDs, preferredTapSourceDeviceUID: latestSource)
+                        self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: deviceUIDs)
+                        self.logger.debug("Updated \(app.name) to \(deviceUIDs.count) device(s)")
+                    } catch {
+                        self.logger.error("Failed to update devices for \(app.name): \(error.localizedDescription)")
+                    }
+                } else if tap.tapSourceDeviceUID != latestSource {
+                    do {
+                        try await tap.refreshTapSource(latestSource)
+                        self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: deviceUIDs)
+                    } catch {
+                        self.logger.error("Failed to refresh tap source for \(app.name): \(error.localizedDescription)")
+                    }
                 }
             }
         } else {
@@ -1054,7 +1122,8 @@ final class AudioEngine {
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
 
-        let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: deviceUIDs, isFollowsDefault: followsDefault.contains(app.id))
+        let isFollowsDefault = followsDefault.contains(app.id) && getDeviceSelectionMode(for: app) == .single
+        let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: deviceUIDs, isFollowsDefault: isFollowsDefault)
         do {
             let tap = try tapFactory(app, deviceUIDs, preferredTapSourceUID)
             applyTapOutputState(to: tap, for: app.id, deviceUIDs: deviceUIDs)
@@ -1242,7 +1311,7 @@ final class AudioEngine {
 
     /// Restores the default to `lastConfirmedDefaultUID` (what the user/FineTune intended).
     /// Falls back to highest-priority device if the confirmed device is gone.
-    private func restoreConfirmedDefault() {
+    private func restoreConfirmedDefault(excludingPIDs: Set<pid_t> = []) {
         if let restoreUID = lastConfirmedDefaultUID,
            let device = deviceMonitor.device(for: restoreUID),
            isAliveCheck(device.id) {
@@ -1252,9 +1321,9 @@ final class AudioEngine {
                     logger.info("Restored default → \(device.name)")
                 }
             }
-            routeFollowsDefaultApps(to: restoreUID)
+            routeFollowsDefaultApps(to: restoreUID, excludingPIDs: excludingPIDs)
         } else {
-            reEvaluateOutputDefault()
+            reEvaluateOutputDefault(excludingPIDs: excludingPIDs)
         }
     }
 
@@ -1262,7 +1331,7 @@ final class AudioEngine {
     /// Routes followsDefault apps and switches their taps if default changes.
     /// Returns the resolved target UID.
     @discardableResult
-    private func reEvaluateOutputDefault(excluding: String? = nil) -> String? {
+    private func reEvaluateOutputDefault(excluding: String? = nil, excludingPIDs: Set<pid_t> = []) -> String? {
         guard let target = Self.resolveHighestPriority(
             priorityOrder: settingsManager.devicePriorityOrder,
             connectedDevices: outputDevices,
@@ -1279,7 +1348,7 @@ final class AudioEngine {
         }
 
         lastConfirmedDefaultUID = target.uid
-        routeFollowsDefaultApps(to: target.uid)
+        routeFollowsDefaultApps(to: target.uid, excludingPIDs: excludingPIDs)
         return target.uid
     }
 
@@ -1303,31 +1372,105 @@ final class AudioEngine {
         return target.uid
     }
 
-    /// Routes all followsDefault apps to the given device UID and switches their taps.
-    /// Early-exits if all apps are already routed to the target (avoids unnecessary tap switches).
-    private func routeFollowsDefaultApps(to targetUID: String) {
-        guard !followsDefault.allSatisfy({ appDeviceRouting[$0] == targetUID }) else { return }
+    /// Returns the most recently resolved system default output UID, preferring
+    /// `pendingDefaultOutputUID` while CoreAudio's async default-changed callback settles
+    /// (provided that device is still connected).
+    private func effectiveDefaultOutputUID() -> String? {
+        if let pending = pendingDefaultOutputUID, deviceMonitor.device(for: pending) != nil {
+            return pending
+        }
+        return deviceVolumeMonitor.defaultDeviceUID
+    }
 
-        for pid in followsDefault {
-            appDeviceRouting[pid] = targetUID
+    /// Enqueues an async tap transition on a per-PID FIFO chain so overlapping default or
+    /// routing changes never race or cancel each other on the same tap.
+    private func enqueueTapTransition(for pid: pid_t, operation: @escaping @MainActor () async -> Void) {
+        let previous = tapTransitionTasks[pid]?.task
+        nextTapTransitionID &+= 1
+        let transitionID = nextTapTransitionID
+        let task = Task { @MainActor [weak self] in
+            _ = await previous?.value
+            guard let self else { return }
+            await operation()
+            if self.tapTransitionTasks[pid]?.id == transitionID {
+                self.tapTransitionTasks.removeValue(forKey: pid)
+            }
+        }
+        tapTransitionTasks[pid] = (id: transitionID, task: task)
+    }
+
+    /// Routes all followsDefault apps to the given device UID, switches their taps,
+    /// and refreshes tap sources on explicitly-routed / multi-device taps when the
+    /// default device changes between stereo and multichannel (or between multichannel devices).
+    private func routeFollowsDefaultApps(to targetUID: String, excludingPIDs: Set<pid_t> = []) {
+        pendingDefaultOutputUID = targetUID
+
+        var handledPIDs = excludingPIDs
+        if !followsDefault.allSatisfy({ appDeviceRouting[$0] == targetUID }) {
+            for pid in followsDefault {
+                appDeviceRouting[pid] = targetUID
+            }
+
+            for app in apps {
+                guard !handledPIDs.contains(app.id),
+                      followsDefault.contains(app.id),
+                      let tap = taps[app.id],
+                      getDeviceSelectionMode(for: app) == .single else { continue }
+                handledPIDs.insert(app.id)
+                enqueueTapTransition(for: app.id) {
+                    guard self.taps[app.id] === tap else { return }
+                    let latestTarget = self.effectiveDefaultOutputUID() ?? targetUID
+                    let preferredTapSourceUID = self.preferredTapSourceDeviceUID(
+                        forOutputUIDs: [targetUID],
+                        isFollowsDefault: self.followsDefault.contains(app.id),
+                        defaultDeviceUID: latestTarget
+                    )
+                    do {
+                        try await tap.switchDevice(to: targetUID, preferredTapSourceDeviceUID: preferredTapSourceUID)
+                        self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: [targetUID])
+                        self.applyAutoEQToTap(tap)
+                    } catch {
+                        self.logger.error("Failed to switch \(app.name) to \(targetUID): \(error.localizedDescription)")
+                    }
+                }
+            }
         }
 
-        var tapsToSwitch: [(app: AudioApp, tap: any ProcessTapControlling)] = []
-        for app in apps {
-            guard followsDefault.contains(app.id), let tap = taps[app.id] else { continue }
-            tapsToSwitch.append((app, tap))
-        }
-        guard !tapsToSwitch.isEmpty else { return }
+        refreshTapSourcesForDefaultChange(to: targetUID, excludingPIDs: handledPIDs)
+    }
 
-        Task {
-            for (app, tap) in tapsToSwitch {
+    /// Refreshes tap sources for active taps not already switched by `routeFollowsDefaultApps`
+    /// whenever the system default output changes (e.g., 2ch ↔ multichannel or multichannel ↔ multichannel).
+    /// Re-derives the latest desired source inside each serialized per-tap task so rapid
+    /// back-to-back default flips (e.g., 2ch → 8ch → 2ch) never leave a tap on a stale source.
+    private func refreshTapSourcesForDefaultChange(to defaultUID: String, excludingPIDs: Set<pid_t>) {
+        for (pid, tap) in taps {
+            guard !excludingPIDs.contains(pid) else { continue }
+            let isFollowing = followsDefault.contains(pid) && getDeviceSelectionMode(for: tap.app) == .single
+            let desiredSourceUID = preferredTapSourceDeviceUID(
+                forOutputUIDs: tap.currentDeviceUIDs,
+                isFollowsDefault: isFollowing,
+                defaultDeviceUID: defaultUID
+            )
+            // Enqueue even if tapSourceDeviceUID currently matches when a prior transition is
+            // still in flight for this PID, so rapid flips (2ch → 8ch → 2ch) settle on the latest default.
+            guard tap.tapSourceDeviceUID != desiredSourceUID || tapTransitionTasks[pid] != nil else { continue }
+
+            enqueueTapTransition(for: pid) {
+                guard self.taps[pid] === tap else { return }
+                let latestDefaultUID = self.effectiveDefaultOutputUID() ?? defaultUID
+                let latestIsFollowing = self.followsDefault.contains(pid) && self.getDeviceSelectionMode(for: tap.app) == .single
+                let latestDesiredSource = self.preferredTapSourceDeviceUID(
+                    forOutputUIDs: tap.currentDeviceUIDs,
+                    isFollowsDefault: latestIsFollowing,
+                    defaultDeviceUID: latestDefaultUID
+                )
+                guard tap.tapSourceDeviceUID != latestDesiredSource else { return }
                 do {
-                    let preferredTapSourceUID = self.preferredTapSourceDeviceUID(forOutputUIDs: [targetUID], isFollowsDefault: true)
-                    try await tap.switchDevice(to: targetUID, preferredTapSourceDeviceUID: preferredTapSourceUID)
-                    self.applyTapOutputState(to: tap, for: app.id, deviceUIDs: [targetUID])
-                    self.applyAutoEQToTap(tap)
+                    try await tap.refreshTapSource(latestDesiredSource)
+                    self.applyTapOutputState(to: tap, for: pid, deviceUIDs: tap.currentDeviceUIDs)
                 } catch {
-                    self.logger.error("Failed to switch \(app.name) to \(targetUID): \(error.localizedDescription)")
+                    self.logger.error("Failed to refresh tap source for \(tap.app.name): \(error.localizedDescription)")
                 }
             }
         }
@@ -1396,32 +1539,50 @@ final class AudioEngine {
             }
         }
 
-        // Execute device switches
-        if !singleModeTapsToSwitch.isEmpty || !multiModeTapsToUpdate.isEmpty {
-            Task {
-                // Handle single-mode switches — source device is dead, skip crossfade
-                for (tap, fallbackUID) in singleModeTapsToSwitch {
-                    do {
-                        let preferredTapSourceUID = self.preferredTapSourceDeviceUID(forOutputUIDs: [fallbackUID], isFollowsDefault: true)
-                        try await tap.switchDevice(to: fallbackUID, preferredTapSourceDeviceUID: preferredTapSourceUID, sourceDeviceDead: true)
-                        self.applyTapOutputState(to: tap, for: tap.app.id, deviceUIDs: [fallbackUID])
-                        self.applyAutoEQToTap(tap)
-                    } catch {
-                        self.logger.error("Failed to switch \(tap.app.name) to fallback: \(error.localizedDescription)")
-                    }
-                }
+        let resolvedDefaultAfterDisconnect = wasDefaultOutput ? fallbackDevice?.uid : effectiveDefaultOutputUID()
+        if wasDefaultOutput {
+            pendingDefaultOutputUID = resolvedDefaultAfterDisconnect
+        } else if pendingDefaultOutputUID == deviceUID {
+            pendingDefaultOutputUID = nil
+        }
+        let handledPIDs = Set(singleModeTapsToSwitch.map(\.tap.app.id))
+            .union(multiModeTapsToUpdate.map(\.tap.app.id))
 
-                // Handle multi-mode updates (remove disconnected device from aggregate)
-                // Source device is dead, skip crossfade
-                for (tap, remainingUIDs) in multiModeTapsToUpdate {
-                    do {
-                        let preferredTapSourceUID = self.preferredTapSourceDeviceUID(forOutputUIDs: remainingUIDs, isFollowsDefault: self.followsDefault.contains(tap.app.id))
-                        try await tap.updateDevices(to: remainingUIDs, preferredTapSourceDeviceUID: preferredTapSourceUID, sourceDeviceDead: true)
-                        self.applyTapOutputState(to: tap, for: tap.app.id, deviceUIDs: remainingUIDs)
-                        self.logger.debug("Removed \(deviceName) from \(tap.app.name) multi-device output")
-                    } catch {
-                        self.logger.error("Failed to update \(tap.app.name) devices: \(error.localizedDescription)")
-                    }
+        // Execute device switches (serialized per PID)
+        for (tap, fallbackUID) in singleModeTapsToSwitch {
+            let pid = tap.app.id
+            enqueueTapTransition(for: pid) {
+                guard self.taps[pid] === tap else { return }
+                let preferredTapSourceUID = self.preferredTapSourceDeviceUID(
+                    forOutputUIDs: [fallbackUID],
+                    isFollowsDefault: true,
+                    defaultDeviceUID: resolvedDefaultAfterDisconnect
+                )
+                do {
+                    try await tap.switchDevice(to: fallbackUID, preferredTapSourceDeviceUID: preferredTapSourceUID, sourceDeviceDead: true)
+                    self.applyTapOutputState(to: tap, for: pid, deviceUIDs: [fallbackUID])
+                    self.applyAutoEQToTap(tap)
+                } catch {
+                    self.logger.error("Failed to switch \(tap.app.name) to fallback: \(error.localizedDescription)")
+                }
+            }
+        }
+
+        for (tap, remainingUIDs) in multiModeTapsToUpdate {
+            let pid = tap.app.id
+            enqueueTapTransition(for: pid) {
+                guard self.taps[pid] === tap else { return }
+                let preferredTapSourceUID = self.preferredTapSourceDeviceUID(
+                    forOutputUIDs: remainingUIDs,
+                    isFollowsDefault: false,
+                    defaultDeviceUID: resolvedDefaultAfterDisconnect
+                )
+                do {
+                    try await tap.updateDevices(to: remainingUIDs, preferredTapSourceDeviceUID: preferredTapSourceUID, sourceDeviceDead: true)
+                    self.applyTapOutputState(to: tap, for: pid, deviceUIDs: remainingUIDs)
+                    self.logger.debug("Removed \(deviceName) from \(tap.app.name) multi-device output")
+                } catch {
+                    self.logger.error("Failed to update \(tap.app.name) devices: \(error.localizedDescription)")
                 }
             }
         }
@@ -1436,7 +1597,7 @@ final class AudioEngine {
 
         // If the disconnected device was the system default, override to priority fallback
         if wasDefaultOutput {
-            reEvaluateOutputDefault(excluding: deviceUID)
+            reEvaluateOutputDefault(excluding: deviceUID, excludingPIDs: handledPIDs)
         }
     }
 
@@ -1470,17 +1631,43 @@ final class AudioEngine {
             tapsToSwitch.append(tap)
         }
 
-        if !tapsToSwitch.isEmpty {
-            Task {
-                for tap in tapsToSwitch {
-                    do {
-                        let preferredTapSourceUID = self.preferredTapSourceDeviceUID(forOutputUIDs: [deviceUID], isFollowsDefault: false)
-                        try await tap.switchDevice(to: deviceUID, preferredTapSourceDeviceUID: preferredTapSourceUID)
-                        self.applyTapOutputState(to: tap, for: tap.app.id, deviceUIDs: [deviceUID])
-                        self.applyAutoEQToTap(tap)
-                    } catch {
-                        self.logger.error("Failed to switch \(tap.app.name) back to \(deviceName): \(error.localizedDescription)")
-                    }
+        // Determine priority and upcoming system default BEFORE switching pinned taps
+        // so reconnect switches receive the new default UID and are not raced by default re-evaluation.
+        let currentDefault = deviceVolumeMonitor.defaultDeviceUID
+        let isNewDeviceHigherPriority = (deviceUID == Self.resolveHighestPriority(
+            priorityOrder: settingsManager.devicePriorityOrder,
+            connectedDevices: outputDevices,
+            isAlive: isAliveCheck
+        )?.uid)
+
+        let resolvedDefaultOnConnect: String?
+        if isNewDeviceHigherPriority {
+            resolvedDefaultOnConnect = deviceUID
+            pendingDefaultOutputUID = deviceUID
+        } else if currentDefault == deviceUID, let confirmed = lastConfirmedDefaultUID {
+            resolvedDefaultOnConnect = confirmed
+            pendingDefaultOutputUID = confirmed
+        } else {
+            resolvedDefaultOnConnect = effectiveDefaultOutputUID()
+        }
+
+        var reconnectHandledPIDs: Set<pid_t> = []
+        for tap in tapsToSwitch {
+            let pid = tap.app.id
+            reconnectHandledPIDs.insert(pid)
+            enqueueTapTransition(for: pid) {
+                guard self.taps[pid] === tap else { return }
+                let preferredTapSourceUID = self.preferredTapSourceDeviceUID(
+                    forOutputUIDs: [deviceUID],
+                    isFollowsDefault: false,
+                    defaultDeviceUID: resolvedDefaultOnConnect
+                )
+                do {
+                    try await tap.switchDevice(to: deviceUID, preferredTapSourceDeviceUID: preferredTapSourceUID)
+                    self.applyTapOutputState(to: tap, for: pid, deviceUIDs: [deviceUID])
+                    self.applyAutoEQToTap(tap)
+                } catch {
+                    self.logger.error("Failed to switch \(tap.app.name) back to \(deviceName): \(error.localizedDescription)")
                 }
             }
         }
@@ -1500,6 +1687,7 @@ final class AudioEngine {
             updatedUIDs.insert(deviceUID)
             volumeState.setSelectedDeviceUIDs(for: app.id, to: updatedUIDs, identifier: app.persistenceIdentifier)
             multiModeTapsToUpdate.append(tap)
+            reconnectHandledPIDs.insert(app.id)
         }
 
         if !multiModeTapsToUpdate.isEmpty {
@@ -1518,18 +1706,6 @@ final class AudioEngine {
             }
         }
 
-        // Only override the default if the newly connected device IS the highest-priority
-        // device (i.e., a higher-priority device just came back). If a lower-priority device
-        // connects while the user is on a higher-priority device, respect the current default —
-        // the user chose it. We still enter PENDING_AUTOSWITCH to guard against macOS
-        // auto-switching to the new device.
-        let currentDefault = deviceVolumeMonitor.defaultDeviceUID
-        let isNewDeviceHigherPriority = (deviceUID == Self.resolveHighestPriority(
-            priorityOrder: settingsManager.devicePriorityOrder,
-            connectedDevices: outputDevices,
-            isAlive: isAliveCheck
-        )?.uid)
-
         // If this device is present but not alive, watch for it to become alive
         if let device = deviceMonitor.device(for: deviceUID),
            !isAliveCheck(device.id) {
@@ -1538,11 +1714,16 @@ final class AudioEngine {
 
         if isNewDeviceHigherPriority, deviceUID != currentDefault {
             // A higher-priority device reconnected — switch to it
-            reEvaluateOutputDefault()
+            reEvaluateOutputDefault(excludingPIDs: reconnectHandledPIDs)
+        } else if isNewDeviceHigherPriority, deviceUID == currentDefault {
+            // macOS already made the higher-priority device default before our 50ms device-list
+            // debounce ran (handleDefaultDeviceChanged deferred it) — route/refresh taps now.
+            lastConfirmedDefaultUID = deviceUID
+            routeFollowsDefaultApps(to: deviceUID, excludingPIDs: reconnectHandledPIDs)
         } else if !isNewDeviceHigherPriority, currentDefault == deviceUID {
             // macOS already auto-switched to the lower-priority device — restore
             // what the user was on (not highest priority — they may have chosen a mid-priority device)
-            restoreConfirmedDefault()
+            restoreConfirmedDefault(excludingPIDs: reconnectHandledPIDs)
         }
 
         // Cancel any existing PENDING_AUTOSWITCH before entering a new one.
@@ -1792,13 +1973,27 @@ final class AudioEngine {
     }
 
     /// Returns the preferred tap source device UID for stream-specific capture.
-    /// Only follows-default apps use stream-specific taps (multichannel preserved, tap always
-    /// valid because the app switches device when default changes). Explicitly-routed apps
-    /// always use stereo mixdown (nil) — their tap never goes stale when the default changes.
-    private func preferredTapSourceDeviceUID(forOutputUIDs outputUIDs: [String], isFollowsDefault: Bool) -> String? {
-        guard isFollowsDefault else { return nil }
-        guard let defaultUID = deviceVolumeMonitor.defaultDeviceUID else { return nil }
-        return outputUIDs.contains(defaultUID) ? defaultUID : nil
+    /// Uses a stream-specific tap on the system default output when:
+    /// 1. The app follows the default and outputs to it (preserves multichannel routing), OR
+    /// 2. The system default has more than 2 output channels, avoiding CoreAudio's
+    ///    `stereoMixdownOfProcesses` attenuating stereo audio across all N default channels
+    ///    (e.g. Studio Display 8ch, BlackHole 16ch, Scarlett 18i20 20ch).
+    /// Explicitly-routed taps using a multichannel default are refreshed via `refreshTapSource`
+    /// whenever the system default changes.
+    private func preferredTapSourceDeviceUID(
+        forOutputUIDs outputUIDs: [String],
+        isFollowsDefault: Bool,
+        defaultDeviceUID overrideDefaultUID: String? = nil
+    ) -> String? {
+        guard let defaultUID = overrideDefaultUID ?? effectiveDefaultOutputUID() else { return nil }
+        if isFollowsDefault && outputUIDs.contains(defaultUID) {
+            return defaultUID
+        }
+        if let defaultDevice = deviceMonitor.device(for: defaultUID),
+           defaultDevice.outputChannelCount > 2 {
+            return defaultUID
+        }
+        return nil
     }
 
     private func cleanupStaleTaps() {
@@ -1852,6 +2047,7 @@ final class AudioEngine {
                     tap.invalidate()
                     self.logger.debug("Cleaned up stale tap for PID \(pid)")
                 }
+                self.tapTransitionTasks.removeValue(forKey: pid)
                 self.appDeviceRouting.removeValue(forKey: pid)
                 self.followsDefault.remove(pid)
                 self.appliedPIDs.remove(pid)  // Allow re-initialization if app resumes
