@@ -1,7 +1,6 @@
 // FineTune/Views/MenuBarPopupView.swift
 import AudioToolbox
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct MenuBarPopupView: View {
     @Bindable var audioEngine: AudioEngine
@@ -29,6 +28,10 @@ struct MenuBarPopupView: View {
     /// handled globally via `AccessibilityPermissionService.onTrustChanged`
     /// wired in `FineTuneApp.init`.
     let mediaKeyMonitor: MediaKeyMonitor
+
+    /// App-scoped AutoEQ file picker controller so the panel stays single-instance
+    /// and frontmost across popup close/reopen cycles.
+    let autoEQImportPanelController: AutoEQImportPanelController
 
     /// Memoized sorted output devices - only recomputed when device list or default changes
     @State private var sortedDevices: [AudioDevice] = []
@@ -1162,29 +1165,18 @@ struct MenuBarPopupView: View {
 
     /// Opens a file panel to import a ParametricEQ.txt for a device
     private func importAutoEQFile(for deviceUID: String) {
-        // Dismiss the main popup so the file picker isn't obscured
-        NSApp.keyWindow?.resignKey()
-
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType.plainText]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.message = "Select an AutoEQ ParametricEQ.txt file"
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
+        autoEQImportPanelController.present(for: deviceUID) { url, targetDeviceUID in
             let name = url.deletingPathExtension().lastPathComponent
-            Task { @MainActor in
-                if let profile = audioEngine.autoEQProfileManager.importProfile(from: url, name: name) {
-                    audioEngine.setAutoEQProfile(for: deviceUID, profileID: profile.id)
-                    autoEQImportError = nil
-                } else {
-                    autoEQImportError = "Could not read profile — check file format"
-                    importErrorClearTask?.cancel()
-                    importErrorClearTask = Task {
-                        try? await Task.sleep(for: .seconds(3))
-                        guard !Task.isCancelled else { return }
-                        withAnimation { autoEQImportError = nil }
-                    }
+            if let profile = audioEngine.autoEQProfileManager.importProfile(from: url, name: name) {
+                audioEngine.setAutoEQProfile(for: targetDeviceUID, profileID: profile.id)
+                autoEQImportError = nil
+            } else {
+                autoEQImportError = "Could not read profile — check file format"
+                importErrorClearTask?.cancel()
+                importErrorClearTask = Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled else { return }
+                    withAnimation { autoEQImportError = nil }
                 }
             }
         }

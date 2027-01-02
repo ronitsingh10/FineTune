@@ -44,6 +44,7 @@ struct FineTuneApp: App {
     @State private var mediaKeyStatus: MediaKeyStatus
     @State private var popupVisibility: PopupVisibilityService
     @State private var hudController: HUDWindowController
+    @State private var autoEQImportPanelController = AutoEQImportPanelController()
     @State private var mediaKeyMonitor: MediaKeyMonitor
     @State private var feedbackPlayer: VolumeFeedbackPlayer
     @State private var iconCoordinator: MenuBarIconCoordinator
@@ -92,7 +93,8 @@ struct FineTuneApp: App {
             mediaKeyStatus: mediaKeyStatus,
             popupVisibility: popupVisibility,
             hudController: hudController,
-            mediaKeyMonitor: mediaKeyMonitor
+            mediaKeyMonitor: mediaKeyMonitor,
+            autoEQImportPanelController: autoEQImportPanelController
         )
         .task {
             // Idempotent: subsequent task runs (popup re-open) are no-ops inside start().
